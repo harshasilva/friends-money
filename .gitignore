@@ -1,0 +1,3 @@
+friends_money.db
+*.db-journal
+node_modules/

@@ -1,0 +1,37 @@
+{
+  "name": "FriendsPay – Shared Money Tracker",
+  "short_name": "FriendsPay",
+  "id": "friendspay-app",
+  "description": "Track money friends owe you and you owe friends in LKR with instant SMS notifications and SQLite storage.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0b0e14",
+  "theme_color": "#6366f1",
+  "orientation": "portrait-primary",
+  "categories": ["finance", "utilities", "productivity"],
+  "icons": [
+    {
+      "src": "logo.svg",
+      "sizes": "192x192 512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Add Money Owed",
+      "short_name": "Add Owed",
+      "description": "Record money owed quickly",
+      "url": "./index.html?action=add_owed",
+      "icons": [{ "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96'><text y='.9em' font-size='90'>➕</text></svg>", "sizes": "96x96" }]
+    },
+    {
+      "name": "Settle Up",
+      "short_name": "Settle",
+      "description": "Settle balance with a friend",
+      "url": "./index.html?action=settle",
+      "icons": [{ "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96'><text y='.9em' font-size='90'>🤝</text></svg>", "sizes": "96x96" }]
+    }
+  ]
+}

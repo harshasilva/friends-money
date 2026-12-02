@@ -1,0 +1,18 @@
+{
+  "name": "friends-money",
+  "version": "1.0.0",
+  "description": "Shared money and expense tracker app with native SQLite database",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "keywords": [
+    "expense-tracker",
+    "friends",
+    "split-bills",
+    "money-sharing",
+    "sqlite"
+  ],
+  "author": "",
+  "license": "ISC"
+}
