@@ -72,7 +72,8 @@ db.exec(`
     displayName TEXT,
     phone TEXT,
     inviteCode TEXT UNIQUE,
-    createdAt INTEGER
+    createdAt INTEGER,
+    mustChangeCredentials INTEGER DEFAULT 0
   );
 
   CREATE TABLE IF NOT EXISTS friendships (
@@ -101,6 +102,7 @@ try { db.exec("ALTER TABLE notifications ADD COLUMN senderUserId TEXT;"); } catc
 // Safe migrations for existing databases
 try { db.exec("ALTER TABLE users ADD COLUMN phone TEXT;"); } catch(e) {}
 try { db.exec("ALTER TABLE users ADD COLUMN inviteCode TEXT;"); } catch(e) {}
+try { db.exec("ALTER TABLE users ADD COLUMN mustChangeCredentials INTEGER DEFAULT 0;"); } catch(e) {}
 try { db.exec("ALTER TABLE friends ADD COLUMN isRegistered INTEGER DEFAULT 1;"); } catch(e) {}
 try { db.exec("ALTER TABLE friends ADD COLUMN registeredUsername TEXT;"); } catch(e) {}
 try { db.exec("ALTER TABLE friends ADD COLUMN registeredUserId TEXT;"); } catch(e) {}
@@ -347,7 +349,8 @@ const server = http.createServer(async (req, res) => {
         username: userRow.username,
         displayName: userRow.displayName,
         phone: userRow.phone || '',
-        inviteCode: userInviteCode
+        inviteCode: userInviteCode,
+        mustChangeCredentials: Boolean(userRow.mustChangeCredentials)
       };
       activeSessions.set(token, user);
 
@@ -363,12 +366,99 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
+  // First-login credential change for accounts created inside the app.
+  if (urlPath === '/api/auth/change-credentials' && req.method === 'POST') {
+    try {
+      const sessionUser = getSessionUser(req);
+      if (!sessionUser) return sendJson(res, 401, { error: 'Please sign in first.' });
+      const { username, password } = await parseRequestBody(req);
+      const cleanUsername = (username || '').trim().toLowerCase();
+      if (!cleanUsername || cleanUsername.length < 3) return sendJson(res, 400, { error: 'Username must be at least 3 characters.' });
+      if (!password || password.length < 4) return sendJson(res, 400, { error: 'Password must be at least 4 characters.' });
+      const taken = db.prepare('SELECT id FROM users WHERE LOWER(username) = ? AND id != ?').get(cleanUsername, sessionUser.id);
+      if (taken) return sendJson(res, 409, { error: 'Username is already taken.' });
+      const row = db.prepare('SELECT displayName, phone, inviteCode FROM users WHERE id = ?').get(sessionUser.id);
+      const inviteCode = row?.inviteCode || ('FP-' + cleanUsername.toUpperCase());
+      db.prepare('UPDATE users SET username = ?, displayName = ?, passwordHash = ?, inviteCode = ?, mustChangeCredentials = 0 WHERE id = ?')
+        .run(cleanUsername, cleanUsername, hashPassword(password), inviteCode, sessionUser.id);
+      const user = { id: sessionUser.id, username: cleanUsername, displayName: cleanUsername, phone: row?.phone || '', inviteCode, mustChangeCredentials: false };
+      const token = [...activeSessions.entries()].find(([, value]) => value.id === sessionUser.id)?.[0];
+      if (token) activeSessions.set(token, user);
+      return sendJson(res, 200, { success: true, user });
+    } catch (err) {
+      console.error('Credential change error:', err);
+      return sendJson(res, 500, { error: 'Failed to update login details.' });
+    }
+  }
+
+  if (urlPath === '/api/auth/update-profile' && req.method === 'POST') {
+    try {
+      const sessionUser = getSessionUser(req);
+      if (!sessionUser) return sendJson(res, 401, { error: 'Please sign in first.' });
+      const { username, displayName, phone, password } = await parseRequestBody(req);
+      const cleanUsername = (username || '').trim().toLowerCase();
+      const cleanName = (displayName || '').trim() || cleanUsername;
+      const cleanPhone = (phone || '').trim();
+      if (cleanUsername.length < 3) return sendJson(res, 400, { error: 'Username must be at least 3 characters.' });
+      if (db.prepare('SELECT id FROM users WHERE LOWER(username) = ? AND id != ?').get(cleanUsername, sessionUser.id)) {
+        return sendJson(res, 409, { error: 'Username is already taken.' });
+      }
+      const row = db.prepare('SELECT inviteCode FROM users WHERE id = ?').get(sessionUser.id);
+      const inviteCode = row?.inviteCode || ('FP-' + cleanUsername.toUpperCase());
+      if (password && password.length < 4) return sendJson(res, 400, { error: 'Password must be at least 4 characters.' });
+      if (password) {
+        db.prepare('UPDATE users SET username = ?, displayName = ?, phone = ?, inviteCode = ?, passwordHash = ? WHERE id = ?').run(cleanUsername, cleanName, cleanPhone, inviteCode, hashPassword(password), sessionUser.id);
+      } else {
+        db.prepare('UPDATE users SET username = ?, displayName = ?, phone = ?, inviteCode = ? WHERE id = ?').run(cleanUsername, cleanName, cleanPhone, inviteCode, sessionUser.id);
+      }
+      const user = { id: sessionUser.id, username: cleanUsername, displayName: cleanName, phone: cleanPhone, inviteCode, mustChangeCredentials: false };
+      const token = [...activeSessions.entries()].find(([, value]) => value.id === sessionUser.id)?.[0];
+      if (token) activeSessions.set(token, user);
+      return sendJson(res, 200, { success: true, user });
+    } catch (err) { return sendJson(res, 500, { error: 'Failed to update profile.' }); }
+  }
+
+  // Authenticated users can create a new account from inside the app.
+  if (urlPath === '/api/auth/register-user' && req.method === 'POST') {
+    try {
+      const creator = getSessionUser(req);
+      if (!creator) return sendJson(res, 401, { error: 'Please sign in first.' });
+
+      const { username, password, displayName, phone } = await parseRequestBody(req);
+      const cleanUsername = (username || '').trim().toLowerCase();
+      const cleanName = (displayName || '').trim() || cleanUsername;
+      const cleanPhone = (phone || '').trim();
+      if (!cleanUsername || cleanUsername.length < 3) return sendJson(res, 400, { error: 'Username must be at least 3 characters.' });
+      if (!password || password.length < 4) return sendJson(res, 400, { error: 'Password must be at least 4 characters.' });
+      if (db.prepare('SELECT id FROM users WHERE LOWER(username) = ?').get(cleanUsername)) {
+        return sendJson(res, 409, { error: 'Username is already taken.' });
+      }
+
+      const userId = 'usr_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+      const inviteCode = 'FP-' + cleanUsername.toUpperCase();
+      db.prepare(`
+        INSERT INTO users (id, username, displayName, passwordHash, phone, inviteCode, createdAt, mustChangeCredentials)
+        VALUES (?, ?, ?, ?, ?, ?, ?, 1)
+      `).run(userId, cleanUsername, cleanName, hashPassword(password), cleanPhone, inviteCode, Date.now());
+
+      return sendJson(res, 201, {
+        success: true,
+        message: 'User created. Give these credentials to the new user.',
+        user: { id: userId, username: cleanUsername, displayName: cleanName, phone: cleanPhone },
+        credentials: { username: cleanUsername, password }
+      });
+    } catch (err) {
+      console.error('Internal registration error:', err);
+      return sendJson(res, 500, { error: 'Failed to create user.' });
+    }
+  }
+
   // Current session info
   if (urlPath === '/api/auth/me' && req.method === 'GET') {
     const user = getSessionUser(req);
     const userCount = db.prepare('SELECT COUNT(*) as count FROM users').get().count;
     if (user) {
-      const row = db.prepare('SELECT id, username, displayName, phone, inviteCode FROM users WHERE id = ?').get(user.id);
+      const row = db.prepare('SELECT id, username, displayName, phone, inviteCode, mustChangeCredentials FROM users WHERE id = ?').get(user.id);
       const fullUser = row ? { ...user, ...row } : user;
       return sendJson(res, 200, { authenticated: true, user: fullUser, hasUsers: userCount > 0 });
     }

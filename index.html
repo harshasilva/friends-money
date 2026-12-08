@@ -24,7 +24,7 @@
   <!-- ───────────── AUTH VIEW (LOGIN / REGISTER) ───────────── -->
   <div class="auth-wrapper" id="authView" style="display:none;">
     <div class="auth-card">
-      <button type="button" class="btn-auth-theme" id="authThemeToggle" title="Toggle Dark/Light Mode">🌙 Dark</button>
+      <button type="button" class="btn-auth-theme" id="authThemeToggle" title="Toggle Dark/Light Mode">🌙</button>
       <div class="auth-header">
         <div class="auth-logo-badge">
           <img src="logo.svg" alt="FriendsPay" class="auth-logo-svg" />
@@ -36,7 +36,6 @@
       <!-- Auth Mode Tabs -->
       <div class="auth-tabs">
         <button type="button" class="auth-tab-btn active" id="authTabLogin">Sign In</button>
-        <button type="button" class="auth-tab-btn" id="authTabRegister">Create Account</button>
       </div>
 
       <!-- Alert notification -->
@@ -128,17 +127,17 @@
       </div>
 
       <!-- Logged-in User Profile Card -->
-      <div class="user-profile-card" id="userProfileCard">
+      <div class="user-profile-card" id="userProfileCard" role="button" tabindex="0" title="Edit account details">
         <div class="user-avatar" id="userAvatar">FP</div>
-        <div class="user-info">
+        <div class="user-info" id="userProfileDetails" role="button" tabindex="0" title="Edit account details">
           <span class="user-name" id="userNameDisplay">My Account</span>
           <span class="user-status" id="userRoleDisplay">Active User</span>
         </div>
-        <button class="btn-signout" id="logoutBtn" title="Sign out of account">🚪 Sign Out</button>
       </div>
 
       <nav class="sidebar-nav">
         <button class="nav-item active" data-page="dashboard">🏠 Dashboard</button>
+        <button class="nav-item" data-page="register-user">➕ Register New User</button>
         <button class="nav-item" data-page="users">👥 Registered Users</button>
         <button class="nav-item" data-page="notifications">
           🔔 Notifications <span class="nav-badge" id="navNotifBadge" style="display:none">0</span>
@@ -152,7 +151,6 @@
       <div class="sidebar-footer">
         <button class="btn-install-app" id="sidebarInstallBtn" style="display:none;">📲 Install Mobile App</button>
         <div id="dbStatusBadge" class="db-badge">📁 SQLite: friends_money.db</div>
-        <button class="btn-theme" id="themeToggle">🌙 Dark Mode</button>
       </div>
     </aside>
 
@@ -162,13 +160,12 @@
         <button class="hamburger" id="hamburger">☰</button>
         <span class="page-title" id="pageTitle">Dashboard</span>
         <div class="topbar-actions">
-          <button class="btn-theme-pill" id="topbarThemeToggle" title="Toggle Dark/Light Mode">🌙 Dark Mode</button>
+          <button class="btn-theme-pill" id="topbarThemeToggle" title="Toggle Dark/Light Mode">🌙</button>
           <button class="btn-install-pill" id="topbarInstallBtn" style="display:none;" title="Install on phone">📱 Install</button>
           <button class="btn-icon" id="topbarNotifBtn" title="Notifications">
             🔔<span class="icon-badge" id="iconNotifBadge" style="display:none">0</span>
           </button>
-          <button class="topbar-icon-action topbar-add-icon" id="topbarAddIcon" title="Assign money" aria-label="Assign money">+</button>
-          <button class="topbar-icon-action topbar-logout-icon" id="topbarLogoutIcon" title="Sign out" aria-label="Sign out">🚪</button>
+          <button class="btn-topbar-logout" id="topbarLogoutBtn" title="Sign out">🚪 Sign Out</button>
         </div>
       </header>
 
@@ -198,8 +195,6 @@
   </div>
 
   <!-- Quick money assignment button -->
-  <button type="button" class="floating-add-btn" id="floatingAddBtn" aria-label="Assign money" title="Assign money">+</button>
-
   <!-- ───────────── MODALS ───────────── -->
   <div class="modal-backdrop" id="modalBackdrop"></div>
 

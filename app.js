@@ -300,7 +300,7 @@ async function showApp() {
   if (appLayout) appLayout.style.display = 'flex';
   renderUserProfile();
   await load();
-  navigate(currentPage || 'dashboard');
+  navigate(auth.currentUser?.mustChangeCredentials ? 'change-credentials' : (currentPage || 'dashboard'));
 }
 
 function showAuth() {
@@ -840,6 +840,9 @@ function navigate(page) {
   document.querySelectorAll('.bottom-nav-item[data-page]').forEach(b => b.classList.toggle('active', b.dataset.page === page));
   const titles = {
     dashboard: 'Dashboard',
+    'register-user': 'Register New User',
+    'change-credentials': 'Change Login Details',
+    account: 'Account Details',
     users: 'Registered Users',
     friends: 'Registered Friends',
     invite: 'Invite Friends',
@@ -865,6 +868,9 @@ function navigate(page) {
 function renderPage(page) {
   switch (page) {
     case 'dashboard': return renderDashboard();
+    case 'register-user': return renderRegisterUserPage();
+    case 'change-credentials': return renderChangeCredentialsPage();
+    case 'account': return renderAccountPage();
     case 'users': return renderRegisteredUsers();
     case 'friends': return renderFriends();
     case 'invite': return renderInvitePage();
@@ -876,6 +882,106 @@ function renderPage(page) {
     case 'backup': return renderBackup();
     default: return '<p>Page not found</p>';
   }
+}
+
+// ──────────────── Account pages ────────────────
+function renderRegisterUserPage() {
+  return `
+    <div class="section-heading"><div><h2>➕ Register New User</h2><p>Create login credentials for a new FriendsPay user.</p></div></div>
+    <div class="panel auth-panel-inner">
+      <form id="registerUserForm" class="auth-form">
+        <div class="form-group"><label>Username <span class="req">*</span></label><input id="newUserUsername" required minlength="3" maxlength="30" placeholder="e.g. kasun12" /></div>
+        <div class="form-group"><label>Temporary Password <span class="req">*</span></label><input id="newUserPassword" type="password" required minlength="4" placeholder="Give this to the new user" /></div>
+        <div class="form-group"><label>Display Name</label><input id="newUserDisplayName" maxlength="50" placeholder="Optional" /></div>
+        <div class="form-group"><label>Mobile Number</label><input id="newUserPhone" type="tel" maxlength="20" placeholder="Optional" /></div>
+        <button class="btn-auth-submit" type="submit">Create User Account</button>
+      </form>
+      <div id="registerUserResult" style="display:none;margin-top:16px"></div>
+    </div>`;
+}
+
+function renderChangeCredentialsPage() {
+  setTimeout(() => document.getElementById('changeCredentialsForm')?.addEventListener('submit', handleChangeCredentials), 0);
+  return `
+    <div class="section-heading"><div><h2>🔐 Change Your Login Details</h2><p>You must change the temporary username or password before using FriendsPay.</p></div></div>
+    <div class="panel auth-panel-inner"><form id="changeCredentialsForm" class="auth-form">
+      <div class="form-group"><label>New Username <span class="req">*</span></label><input id="changeUsername" required minlength="3" value="${esc(auth.currentUser?.username || '')}" /></div>
+      <div class="form-group"><label>New Password <span class="req">*</span></label><input id="changePassword" type="password" required minlength="4" /></div>
+      <div class="form-group"><label>Confirm New Password <span class="req">*</span></label><input id="changePasswordConfirm" type="password" required minlength="4" /></div>
+      <button class="btn-auth-submit" type="submit">Save New Login Details</button>
+    </form></div>`;
+}
+
+function renderAccountPage() {
+  setTimeout(() => document.getElementById('accountDetailsForm')?.addEventListener('submit', updateAccountDetails), 0);
+  const user = auth.currentUser || {};
+  return `<div class="section-heading"><div><h2>👤 Account Details</h2><p>Update your FriendsPay profile information.</p></div></div>
+    <div class="panel auth-panel-inner"><form id="accountDetailsForm" class="auth-form">
+      <div class="form-group"><label>Username <span class="req">*</span></label><input id="accountUsername" required minlength="3" value="${esc(user.username || '')}" /></div>
+      <div class="form-group"><label>Display Name</label><input id="accountDisplayName" value="${esc(user.displayName || '')}" /></div>
+      <div class="form-group"><label>Mobile Number</label><input id="accountPhone" type="tel" value="${esc(user.phone || '')}" /></div>
+      <div class="form-group"><label>New Password</label><input id="accountPassword" type="password" minlength="4" placeholder="Leave blank to keep current password" /></div>
+      <div class="form-group"><label>Confirm New Password</label><input id="accountPasswordConfirm" type="password" minlength="4" /></div>
+      <button class="btn-auth-submit" type="submit">Save Account Details</button>
+    </form></div>`;
+}
+
+async function updateAccountDetails(e) {
+  e.preventDefault();
+  try {
+    const password = document.getElementById('accountPassword').value;
+    const passwordConfirm = document.getElementById('accountPasswordConfirm').value;
+    if (password !== passwordConfirm) return toast('Passwords do not match.', 'error');
+    const res = await fetch('/api/auth/update-profile', { method:'POST', headers:{'Content-Type':'application/json','Authorization':'Bearer '+auth.token}, body:JSON.stringify({
+      username: document.getElementById('accountUsername').value,
+      displayName: document.getElementById('accountDisplayName').value,
+      phone: document.getElementById('accountPhone').value,
+      password
+    })});
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Could not update account details.');
+    auth.currentUser = data.user;
+    localStorage.setItem('fp_auth_session', JSON.stringify(auth));
+    renderUserProfile();
+    toast('Account details updated.', 'success');
+  } catch (err) { toast(err.message, 'error'); }
+}
+
+async function handleChangeCredentials(e) {
+  e.preventDefault();
+  const username = document.getElementById('changeUsername')?.value.trim();
+  const password = document.getElementById('changePassword')?.value;
+  const confirm = document.getElementById('changePasswordConfirm')?.value;
+  if (password !== confirm) return toast('Passwords do not match.', 'error');
+  try {
+    const res = await fetch('/api/auth/change-credentials', { method:'POST', headers:{'Content-Type':'application/json','Authorization':'Bearer '+auth.token}, body:JSON.stringify({username,password}) });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Could not update login details.');
+    auth.currentUser = data.user;
+    localStorage.setItem('fp_auth_session', JSON.stringify(auth));
+    renderUserProfile();
+    toast('Login details updated successfully.', 'success');
+    navigate('dashboard');
+  } catch (err) { toast(err.message, 'error'); }
+}
+
+function bindRegisterUserPage() {
+  document.getElementById('registerUserForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const username = document.getElementById('newUserUsername').value.trim();
+    const password = document.getElementById('newUserPassword').value;
+    const displayName = document.getElementById('newUserDisplayName').value.trim();
+    const phone = document.getElementById('newUserPhone').value.trim();
+    try {
+      const res = await fetch('/api/auth/register-user', { method:'POST', headers:{'Content-Type':'application/json','Authorization':'Bearer '+auth.token}, body:JSON.stringify({username,password,displayName,phone}) });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Could not create account.');
+      const result = document.getElementById('registerUserResult');
+      result.style.display = 'block';
+      result.innerHTML = `<div class="success-box"><strong>Account created.</strong><br>Username: <b>${esc(data.credentials.username)}</b><br>Temporary password: <b>${esc(data.credentials.password)}</b><br><small>The new user must change these details on first login.</small></div>`;
+      e.target.reset();
+    } catch (err) { toast(err.message, 'error'); }
+  });
 }
 
 // ──────────────── Registered Users Directory (Assign Money) ────────────────
@@ -1516,12 +1622,6 @@ function renderBackup() {
       <button class="btn-secondary" onclick="document.getElementById('restoreFileInput').click()">Select Backup File</button>
     </div>
 
-    <div class="backup-card" style="border-color:#fecaca">
-      <div class="icon">⚠️</div>
-      <h3 style="color:var(--red)">Reset All Data</h3>
-      <p>Erase all friends and transactions. Use this only if you want to start completely fresh.</p>
-      <button class="btn-danger" onclick="resetAllData()">Reset Everything</button>
-    </div>
   </div>`;
 }
 
@@ -2313,6 +2413,7 @@ function applyFilters() {
 
 // ──────────────── Page-specific event binding ────────────────
 function bindPageEvents(page) {
+  if (page === 'register-user') bindRegisterUserPage();
   if (page === 'friends') {
     document.getElementById('addFriendBtn')?.addEventListener('click', openAddFriend);
   }
@@ -2328,13 +2429,13 @@ function applyTheme(theme) {
   const isDark = state.theme === 'dark';
 
   const themeToggle = document.getElementById('themeToggle');
-  if (themeToggle) themeToggle.textContent = isDark ? '☀️ Light Mode' : '🌙 Dark Mode';
+  if (themeToggle) themeToggle.textContent = isDark ? '☀️' : '🌙';
 
   const topbarThemeToggle = document.getElementById('topbarThemeToggle');
-  if (topbarThemeToggle) topbarThemeToggle.textContent = isDark ? '☀️ Light Mode' : '🌙 Dark Mode';
+  if (topbarThemeToggle) topbarThemeToggle.textContent = isDark ? '☀️' : '🌙';
 
   const authThemeToggle = document.getElementById('authThemeToggle');
-  if (authThemeToggle) authThemeToggle.textContent = isDark ? '☀️ Light' : '🌙 Dark';
+  if (authThemeToggle) authThemeToggle.textContent = isDark ? '☀️' : '🌙';
 }
 
 function toggleTheme() {
@@ -2357,6 +2458,10 @@ function bindGlobal() {
     document.getElementById('sidebar')?.classList.toggle('open'));
   document.getElementById('sidebarClose')?.addEventListener('click', () =>
     document.getElementById('sidebar')?.classList.remove('open'));
+  document.getElementById('userProfileCard')?.addEventListener('click', () => navigate('account'));
+  document.getElementById('userProfileCard')?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') navigate('account');
+  });
 
   // Quick add button
   document.getElementById('quickAddBtn')?.addEventListener('click', () => openAddTransaction());
