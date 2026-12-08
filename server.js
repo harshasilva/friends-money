@@ -55,7 +55,9 @@ db.exec(`
     balanceAfter REAL,
     message TEXT,
     date TEXT,
-    read INTEGER DEFAULT 0
+    read INTEGER DEFAULT 0,
+    recipientUserId TEXT,
+    senderUserId TEXT
   );
 
   CREATE TABLE IF NOT EXISTS meta (
@@ -92,6 +94,9 @@ db.exec(`
     createdAt INTEGER
   );
 `);
+
+try { db.exec("ALTER TABLE notifications ADD COLUMN recipientUserId TEXT;"); } catch(e) {}
+try { db.exec("ALTER TABLE notifications ADD COLUMN senderUserId TEXT;"); } catch(e) {}
 
 // Safe migrations for existing databases
 try { db.exec("ALTER TABLE users ADD COLUMN phone TEXT;"); } catch(e) {}
@@ -566,7 +571,10 @@ const server = http.createServer(async (req, res) => {
         transactions = db.prepare('SELECT * FROM transactions ORDER BY createdAt ASC').all();
       }
 
-      const notifications = db.prepare('SELECT * FROM notifications ORDER BY date ASC').all().map(n => ({
+      const notifications = currentUser
+        ? db.prepare(`SELECT * FROM notifications WHERE recipientUserId = ? ORDER BY date ASC`).all(currentUser.id)
+        : db.prepare(`SELECT * FROM notifications WHERE recipientUserId IS NULL ORDER BY date ASC`).all();
+      const notificationRows = notifications.map(n => ({
         ...n,
         read: Boolean(n.read)
       }));
@@ -577,7 +585,7 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, {
         friends,
         transactions,
-        notifications,
+        notifications: notificationRows,
         theme,
         source: 'sqlite'
       });
@@ -671,16 +679,21 @@ const server = http.createServer(async (req, res) => {
         }
 
         // Save notifications
-        db.exec('DELETE FROM notifications;');
+        if (currentUser) {
+          db.prepare('DELETE FROM notifications WHERE recipientUserId = ?').run(currentUser.id);
+        } else {
+          db.exec('DELETE FROM notifications WHERE recipientUserId IS NULL AND senderUserId IS NULL;');
+        }
         const insertNotif = db.prepare(`
-          INSERT INTO notifications (id, friendId, friendName, phone, type, amount, desc, balanceAfter, message, date, read)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          INSERT OR REPLACE INTO notifications (id, friendId, friendName, phone, type, amount, desc, balanceAfter, message, date, read, recipientUserId, senderUserId)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `);
         for (const n of notifications) {
           insertNotif.run(
             n.id, n.friendId || '', n.friendName || '', n.phone || '',
             n.type || '', n.amount || 0, n.desc || '', n.balanceAfter || 0,
-            n.message || '', n.date || '', n.read ? 1 : 0
+            n.message || '', n.date || '', n.read ? 1 : 0,
+            n.recipientUserId || null, n.senderUserId || (currentUser ? currentUser.id : null)
           );
         }
 

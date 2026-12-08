@@ -19,8 +19,8 @@ let selectedBalDir = 'add';
 let settleMode = 'full'; // 'full' | 'partial'
 
 const COLORS = [
-  '#6c63ff','#ec4899','#f97316','#eab308','#22c55e',
-  '#06b6d4','#8b5cf6','#ef4444','#14b8a6','#f43f5e',
+  '#6c63ff', '#ec4899', '#f97316', '#eab308', '#22c55e',
+  '#06b6d4', '#8b5cf6', '#ef4444', '#14b8a6', '#f43f5e',
 ];
 
 const CATEGORIES = {
@@ -133,7 +133,7 @@ function toast(msg, type = 'default') {
   el.className = type === 'success' ? 'success show' : type === 'error' ? 'error show' : 'show';
   clearTimeout(el._t);
   el._t = setTimeout(() => {
-    el.className = el.className.replace(' show','').replace('success','').replace('error','').trim();
+    el.className = el.className.replace(' show', '').replace('success', '').replace('error', '').trim();
   }, 3000);
 }
 
@@ -154,7 +154,7 @@ function closeAllModals() {
 }
 
 // ──────────────── ID ────────────────
-function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2,6); }
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
 
 // ──────────────── Balance calculations ────────────────
 function getFriendBalance(friendId) {
@@ -250,9 +250,11 @@ function setAuthMode(mode) {
   const groupPhone = document.getElementById('groupPhone');
   const groupInvite = document.getElementById('groupInviteCode');
   const groupConfirm = document.getElementById('groupConfirmPassword');
-  if (groupName) groupName.style.display = isLogin ? 'none' : 'block';
+  // New accounts use the username as the display name; nickname is not required.
+  if (groupName) groupName.style.display = 'none';
   if (groupPhone) groupPhone.style.display = isLogin ? 'none' : 'block';
-  if (groupInvite) groupInvite.style.display = isLogin ? 'none' : 'block';
+  // Invite codes are optional and are not shown during normal registration.
+  if (groupInvite) groupInvite.style.display = 'none';
   if (groupConfirm) groupConfirm.style.display = isLogin ? 'none' : 'block';
   const btnText = document.getElementById('authSubmitBtn')?.querySelector('.btn-text');
   if (btnText) btnText.textContent = isLogin ? 'Sign In' : 'Create Account';
@@ -314,7 +316,7 @@ async function checkAuthStatus() {
     try {
       const parsed = JSON.parse(storedAuth);
       auth = { ...auth, ...parsed, isAuthenticated: true };
-    } catch (e) {}
+    } catch (e) { }
   }
 
   if (auth.token && window.location.protocol.startsWith('http')) {
@@ -482,7 +484,7 @@ async function logout() {
         method: 'POST',
         headers: { 'Authorization': 'Bearer ' + auth.token }
       });
-    } catch (e) {}
+    } catch (e) { }
   }
   localStorage.removeItem('fp_auth_session');
   localStorage.removeItem('fp_state');
@@ -556,7 +558,7 @@ function fallbackCopy(text, successMsg) {
   ta.value = text;
   document.body.appendChild(ta);
   ta.select();
-  try { document.execCommand('copy'); toast(successMsg || 'Copied!', 'success'); } catch(e) {}
+  try { document.execCommand('copy'); toast(successMsg || 'Copied!', 'success'); } catch (e) { }
   document.body.removeChild(ta);
 }
 
@@ -605,7 +607,7 @@ async function sendSmsInvite() {
         },
         body: JSON.stringify({ phone, name })
       });
-    } catch(e) {}
+    } catch (e) { }
   }
 
   window.location.href = `sms:${phone}?body=${encodeURIComponent(smsBody)}`;
@@ -637,7 +639,7 @@ async function sendPageSmsInvite() {
         },
         body: JSON.stringify({ phone, name })
       });
-    } catch(e) {}
+    } catch (e) { }
   }
 
   window.location.href = `sms:${phone}?body=${encodeURIComponent(smsBody)}`;
@@ -682,13 +684,13 @@ async function searchRegisteredUsers(query) {
             </div>
           </div>
           ${alreadyFriend ?
-            `<span class="registered-badge">✓ Connected</span>` :
-            `<button type="button" class="btn-add-user" onclick="addRegisteredFriend('${esc(u.username)}')">+ Add Friend</button>`
-          }
+          `<span class="registered-badge">✓ Connected</span>` :
+          `<button type="button" class="btn-add-user" onclick="addRegisteredFriend('${esc(u.username)}')">+ Add Friend</button>`
+        }
         </div>
       `;
     }).join('');
-  } catch(e) {
+  } catch (e) {
     container.innerHTML = '<div style="font-size:0.82rem;color:var(--text2);padding:10px;text-align:center">Type a username to find registered friends.</div>';
   }
 }
@@ -727,7 +729,7 @@ async function addRegisteredFriend(username) {
     toast(`@${username} added as a registered friend!`, 'success');
     closeModal('friendModal');
     navigate(currentPage || 'friends');
-  } catch(err) {
+  } catch (err) {
     toast(err.message || 'Failed to add friend', 'error');
   }
 }
@@ -838,6 +840,7 @@ function navigate(page) {
   document.querySelectorAll('.bottom-nav-item[data-page]').forEach(b => b.classList.toggle('active', b.dataset.page === page));
   const titles = {
     dashboard: 'Dashboard',
+    users: 'Registered Users',
     friends: 'Registered Friends',
     invite: 'Invite Friends',
     transactions: 'Transactions',
@@ -860,18 +863,134 @@ function navigate(page) {
 }
 
 function renderPage(page) {
-  switch(page) {
-    case 'dashboard':     return renderDashboard();
-    case 'friends':       return renderFriends();
-    case 'invite':        return renderInvitePage();
-    case 'transactions':  return renderTransactions();
-    case 'analytics':     return renderAnalytics();
+  switch (page) {
+    case 'dashboard': return renderDashboard();
+    case 'users': return renderRegisteredUsers();
+    case 'friends': return renderFriends();
+    case 'invite': return renderInvitePage();
+    case 'transactions': return renderTransactions();
+    case 'analytics': return renderAnalytics();
     case 'notifications': return renderNotifications();
-    case 'history':       return renderHistory();
-    case 'settle':        return renderSettle();
-    case 'backup':        return renderBackup();
+    case 'history': return renderHistory();
+    case 'settle': return renderSettle();
+    case 'backup': return renderBackup();
     default: return '<p>Page not found</p>';
   }
+}
+
+// ──────────────── Registered Users Directory (Assign Money) ────────────────
+function renderRegisteredUsers() {
+  setTimeout(() => loadRegisteredUsersList(''), 0);
+  return `
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;flex-wrap:wrap;gap:12px">
+    <div>
+      <h2 style="font-size:1.2rem;font-weight:800">👥 Registered Users</h2>
+      <p style="font-size:0.84rem;color:var(--text2)">Select any registered user below to assign money directly.</p>
+    </div>
+  </div>
+  <div class="tx-filters" style="margin-bottom:18px">
+    <input type="text" id="regUsersSearchInput" placeholder="Search registered users by name or @username..." oninput="loadRegisteredUsersList(this.value)" style="flex:1;min-width:220px" />
+  </div>
+  <div id="registeredUsersListContainer" class="friends-grid">
+    <div class="empty"><div class="empty-icon">⏳</div><p>Loading registered users...</p></div>
+  </div>`;
+}
+
+async function loadRegisteredUsersList(query = '') {
+  const container = document.getElementById('registeredUsersListContainer');
+  if (!container) return;
+  const q = (query || '').trim().replace(/^@/, '');
+  try {
+    const res = await fetch('/api/users/search?q=' + encodeURIComponent(q), {
+      headers: auth.token ? { 'Authorization': 'Bearer ' + auth.token } : {}
+    });
+    if (!res.ok) throw new Error('Failed to load users');
+    const data = await res.json();
+    const users = data.users || [];
+
+    if (!users.length) {
+      container.innerHTML = `<div class="empty" style="grid-column:1/-1"><div class="empty-icon">👥</div><p>No registered users found.</p></div>`;
+      return;
+    }
+
+    container.innerHTML = users.map((u, idx) => {
+      const existingFriend = state.friends.find(f =>
+        f.registeredUserId === u.id ||
+        (f.registeredUsername && f.registeredUsername.toLowerCase() === u.username.toLowerCase())
+      );
+      const b = existingFriend ? getFriendBalance(existingFriend.id) : 0;
+      let balBadge = `<span class="friend-badge badge-clear">Registered</span>`;
+      let balText = 'LKR 0.00';
+      let balCls = 'zero';
+      if (b > 0.01) {
+        balBadge = `<span class="friend-badge badge-owed">Owes LKR ${fmt(b)}</span>`;
+        balText = `Owes you LKR ${fmt(b)}`;
+        balCls = 'positive';
+      } else if (b < -0.01) {
+        balBadge = `<span class="friend-badge badge-owe">I Owe LKR ${fmt(Math.abs(b))}</span>`;
+        balText = `You owe LKR ${fmt(Math.abs(b))}`;
+        balCls = 'negative';
+      }
+      const color = existingFriend ? existingFriend.color : COLORS[idx % COLORS.length];
+      const displayName = u.displayName || u.username;
+
+      return `
+        <div class="friend-card">
+          ${balBadge}
+          <div class="avatar" style="background:${color};width:60px;height:60px;font-size:1.35rem;margin:0 auto 10px">${initials(displayName)}</div>
+          <div class="friend-name">${esc(displayName)}</div>
+          <div class="friend-note">@${esc(u.username)}</div>
+          <div class="friend-balance ${balCls}">${balText}</div>
+          <div class="friend-quick-actions">
+            <button class="btn-receive" onclick="assignMoneyToRegisteredUser('${esc(u.username)}', 'friend_owes_me')">
+              🟢 Owes Me
+            </button>
+            <button class="btn-give" onclick="assignMoneyToRegisteredUser('${esc(u.username)}', 'i_owe_friend')">
+              🔴 I Owe
+            </button>
+          </div>
+          ${existingFriend && Math.abs(b) > 0.01 ? `
+            <div class="friend-card-actions">
+              <button class="btn-primary btn-sm" style="width:100%" onclick="openSettle('${existingFriend.id}')">🤝 Settle</button>
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }).join('');
+  } catch (err) {
+    container.innerHTML = `<div class="empty" style="grid-column:1/-1"><div class="empty-icon">⚠️</div><p>Could not load registered users.</p></div>`;
+  }
+}
+
+async function assignMoneyToRegisteredUser(username, side = 'friend_owes_me') {
+  let friend = state.friends.find(f =>
+    f.registeredUsername && f.registeredUsername.toLowerCase() === username.toLowerCase()
+  );
+
+  if (!friend) {
+    try {
+      const res = await fetch('/api/friends/add-registered', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(auth.token ? { 'Authorization': 'Bearer ' + auth.token } : {})
+        },
+        body: JSON.stringify({ username, color: COLORS[state.friends.length % COLORS.length] })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Could not select user');
+      friend = { ...data.friend, isRegistered: true };
+      if (!state.friends.some(f => f.id === friend.id)) {
+        state.friends.push(friend);
+      }
+      save();
+    } catch (err) {
+      toast(err.message || 'Failed to connect user', 'error');
+      return;
+    }
+  }
+
+  openAddTransaction(friend.id, side);
 }
 
 // ──────────────── Dashboard ────────────────
@@ -951,11 +1070,13 @@ function renderDashboard() {
       <div class="stat-icon">💚</div>
       <div class="stat-value">LKR ${fmt(friendsOweMe)}</div>
       <div class="stat-label">Friends Owe Me</div>
+      <button class="stat-action-btn green" onclick="openAddTransaction(null, 'friend_owes_me')">+ Add Money</button>
     </div>
     <div class="stat-card red">
       <div class="stat-icon">❤️</div>
       <div class="stat-value">LKR ${fmt(iOweFriends)}</div>
       <div class="stat-label">I Owe Friends</div>
+      <button class="stat-action-btn red" onclick="openAddTransaction(null, 'i_owe_friend')">+ Add Money</button>
     </div>
     <div class="stat-card purple">
       <div class="stat-icon">${net >= 0 ? '📈' : '📉'}</div>
@@ -966,49 +1087,6 @@ function renderDashboard() {
       <div class="stat-icon">👥</div>
       <div class="stat-value">${state.friends.length}</div>
       <div class="stat-label">Total Friends</div>
-    </div>
-  </div>
-
-  <!-- ───────────── BOTH SIDES (LEFT & RIGHT) FRIENDS VIEW ───────────── -->
-  <div class="both-sides-dashboard-grid">
-    <!-- LEFT SIDE: Friends Who Owe Me -->
-    <div class="side-column side-left">
-      <div class="side-column-header">
-        <div class="side-header-title">
-          <span class="side-icon" style="font-size:1.3rem">🟢</span>
-          <div>
-            <h3>Friends Who Owe Me</h3>
-            <small style="color:var(--text2);font-size:0.75rem">Money you need to collect</small>
-          </div>
-        </div>
-        <span class="side-total-badge green">+LKR ${fmt(friendsOweMe)}</span>
-      </div>
-      <div class="side-friends-list">
-        ${leftColumnHtml}
-      </div>
-      <button class="btn-side-action green" onclick="openAddTransaction(null, 'friend_owes_me')">
-        🟢 + Record Friend Owes Me
-      </button>
-    </div>
-
-    <!-- RIGHT SIDE: Friends I Owe -->
-    <div class="side-column side-right">
-      <div class="side-column-header">
-        <div class="side-header-title">
-          <span class="side-icon" style="font-size:1.3rem">🔴</span>
-          <div>
-            <h3>Friends I Owe</h3>
-            <small style="color:var(--text2);font-size:0.75rem">Money you need to pay back</small>
-          </div>
-        </div>
-        <span class="side-total-badge red">-LKR ${fmt(iOweFriends)}</span>
-      </div>
-      <div class="side-friends-list">
-        ${rightColumnHtml}
-      </div>
-      <button class="btn-side-action red" onclick="openAddTransaction(null, 'i_owe_friend')">
-        🔴 + Record I Owe Friend
-      </button>
     </div>
   </div>
 
@@ -1274,7 +1352,7 @@ function renderNotifications() {
     return `<div class="notif-item">
       <div class="notif-icon">💬</div>
       <div class="notif-body">
-        <div class="notif-title">SMS Notification for <strong>${esc(n.friendName)}</strong></div>
+        <div class="notif-title">${n.senderUserId && n.senderUserId !== auth.currentUser?.id ? '🔔 Notification from' : '💬 Notification for'} <strong>${esc(n.friendName)}</strong></div>
         <div class="notif-text">${esc(n.message)}</div>
         <div class="notif-meta">
           <span>🕒 ${timeStr}</span>
@@ -1349,7 +1427,7 @@ function renderHistory() {
 
   const groups = {};
   [...state.transactions].reverse().forEach(tx => {
-    const d = new Date(tx.createdAt).toLocaleDateString('en-LK', { year:'numeric', month:'long', day:'numeric' });
+    const d = new Date(tx.createdAt).toLocaleDateString('en-LK', { year: 'numeric', month: 'long', day: 'numeric' });
     if (!groups[d]) groups[d] = [];
     groups[d].push(tx);
   });
@@ -1498,10 +1576,10 @@ function txRow(tx, showDelete = false) {
 }
 
 // ──────────────── Helpers ────────────────
-function fmt(n) { return Number(n || 0).toLocaleString('en-LK', { minimumFractionDigits:2, maximumFractionDigits:2 }); }
-function initials(name) { return (name || '').trim().split(/\s+/).map(w=>w[0]).join('').toUpperCase().slice(0,2) || '?'; }
-function esc(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
-function escapeForJs(s) { return String(s||'').replace(/'/g, "\\'").replace(/\n/g, '\\n'); }
+function fmt(n) { return Number(n || 0).toLocaleString('en-LK', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+function initials(name) { return (name || '').trim().split(/\s+/).map(w => w[0]).join('').toUpperCase().slice(0, 2) || '?'; }
+function esc(s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+function escapeForJs(s) { return String(s || '').replace(/'/g, "\\'").replace(/\n/g, '\\n'); }
 function friendById(id) { return state.friends.find(f => f.id === id); }
 
 function getSmsLink(phone, message) {
@@ -1518,7 +1596,7 @@ function sendNativeSms(phone, message) {
     navigator.share({
       title: 'FriendsPay SMS Reminder',
       text: message
-    }).catch(() => {});
+    }).catch(() => { });
   } else {
     window.location.href = getSmsLink(phone, message);
   }
@@ -1614,11 +1692,11 @@ function openLedger(friendId) {
 function exportFriendStatementCsv(friend, txs, balance) {
   let csv = `Date,Description,Type,Amount (LKR)\n`;
   txs.forEach(t => {
-    csv += `"${t.date || ''}","${(t.desc||'').replace(/"/g, '""')}","${t.type}",${t.amount}\n`;
+    csv += `"${t.date || ''}","${(t.desc || '').replace(/"/g, '""')}","${t.type}",${t.amount}\n`;
   });
   csv += `\nNet Balance,${balance > 0 ? 'Friend Owes' : 'I Owe'},,${Math.abs(balance)}\n`;
 
-  downloadBlob(csv, `Statement_${friend.name}_${new Date().toISOString().slice(0,10)}.csv`, 'text/csv;charset=utf-8;');
+  downloadBlob(csv, `Statement_${friend.name}_${new Date().toISOString().slice(0, 10)}.csv`, 'text/csv;charset=utf-8;');
   toast(`Exported statement for ${friend.name} ✓`, 'success');
 }
 
@@ -1626,33 +1704,8 @@ function exportFriendStatementCsv(friend, txs, balance) {
 let editingFriendId = null;
 
 function openAddFriend() {
-  document.getElementById('friendModalTitle').textContent = '🤝 Add Registered Friend';
-  
-  // Set Invite tab active by default
-  document.getElementById('fTabInvite')?.classList.add('active');
-  document.getElementById('fTabSearch')?.classList.remove('active');
-
-  const secInvite = document.getElementById('sectionInviteDirect');
-  const secSearch = document.getElementById('sectionSearchRegistered');
-  if (secInvite) secInvite.style.display = 'block';
-  if (secSearch) secSearch.style.display = 'none';
-
-  // Clear inputs
-  const phoneInput = document.getElementById('directInvitePhone');
-  if (phoneInput) phoneInput.value = '';
-  const nameInput = document.getElementById('directInviteName');
-  if (nameInput) nameInput.value = '';
-
-  // Setup personal invite link
-  const user = auth.currentUser;
-  const inviteCode = (user && user.inviteCode) ? user.inviteCode : ('FP-' + ((user && user.username) ? user.username.toUpperCase() : 'FRIEND'));
-  const host = window.location.origin;
-  const inviteLink = `${host}/?invite=${inviteCode}`;
-  const linkInput = document.getElementById('directInviteLinkInput');
-  if (linkInput) linkInput.value = inviteLink;
-
-  openModal('friendModal');
-  setTimeout(() => phoneInput?.focus(), 120);
+  closeAllModals();
+  navigate('users');
 }
 
 function switchToInviteTab(suggestedName = '') {
@@ -1790,7 +1843,7 @@ async function saveBalance() {
   state.transactions.push({
     id: uid(), type: 'adjustment', desc,
     amount: amt, friendId: adjustFriendId, delta,
-    date: new Date().toISOString().slice(0,10),
+    date: new Date().toISOString().slice(0, 10),
     category: 'general', createdAt: Date.now(),
   });
 
@@ -1821,32 +1874,52 @@ function updateDescPlaceholder() {
   }
 }
 
-function openAddTransaction(preselectedFriendId = null, side = 'friend_owes_me') {
+async function openAddTransaction(preselectedFriendId = null, side = 'friend_owes_me') {
   setSideTab(side);
 
   const directSel = document.getElementById('directFriendSelect');
   const saveBtn = document.getElementById('saveTxBtn');
 
-  if (!state.friends.length) {
-    if (saveBtn) saveBtn.disabled = true;
-    directSel.innerHTML = '<option value="">No friends added yet. Please add a friend first.</option>';
-    toast('Please add a friend first before recording money!', 'error');
-    openAddFriend();
-    return;
-  }
-
-  if (saveBtn) saveBtn.disabled = false;
-  directSel.innerHTML = state.friends.map(f => {
+  // Build initial options from already-connected friends
+  let options = state.friends.map(f => {
     const b = getFriendBalance(f.id);
     let tag = '';
     if (b > 0.01) tag = ` (🟢 Owes you LKR ${fmt(b)})`;
     else if (b < -0.01) tag = ` (🔴 You owe LKR ${fmt(Math.abs(b))})`;
-    return `<option value="${f.id}" ${f.id === preselectedFriendId ? 'selected' : ''}>👤 ${esc(f.name)}${tag}</option>`;
-  }).join('');
+    return `<option value="${f.id}" ${f.id === preselectedFriendId ? 'selected' : ''}>👤 ${esc(f.name)} (@${esc(f.registeredUsername || '')})${tag}</option>`;
+  });
+
+  // Also fetch all available registered users from server
+  if (window.location.protocol.startsWith('http')) {
+    try {
+      const res = await fetch('/api/users/search?q=', {
+        headers: auth.token ? { 'Authorization': 'Bearer ' + auth.token } : {}
+      });
+      if (res.ok) {
+        const data = await res.json();
+        const users = data.users || [];
+        const existingUsernames = new Set(state.friends.map(f => (f.registeredUsername || '').toLowerCase()));
+        for (const u of users) {
+          if (!existingUsernames.has((u.username || '').toLowerCase())) {
+            options.push(`<option value="user:${esc(u.username)}">👤 ${esc(u.displayName || u.username)} (@${esc(u.username)})</option>`);
+          }
+        }
+      }
+    } catch (e) { }
+  }
+
+  if (!options.length) {
+    if (saveBtn) saveBtn.disabled = true;
+    directSel.innerHTML = '<option value="">No registered users available yet.</option>';
+    toast('No registered users available yet.', 'error');
+  } else {
+    if (saveBtn) saveBtn.disabled = false;
+    directSel.innerHTML = options.join('');
+  }
 
   document.getElementById('txAmount').value = '';
   document.getElementById('txDesc').value = '';
-  document.getElementById('txDate').value = new Date().toISOString().slice(0,10);
+  document.getElementById('txDate').value = new Date().toISOString().slice(0, 10);
   document.getElementById('txDueDate').value = '';
   document.getElementById('txCategory').value = 'food';
   document.getElementById('txPaymentMethod').value = 'cash';
@@ -1872,9 +1945,31 @@ async function saveTx() {
     return;
   }
 
-  const friendId = document.getElementById('directFriendSelect').value;
-  const friend = friendById(friendId);
-  if (!friend) { toast('Please select a friend', 'error'); return; }
+  const selectedVal = document.getElementById('directFriendSelect').value;
+  let friend = friendById(selectedVal);
+  if (!friend && selectedVal && selectedVal.startsWith('user:')) {
+    const username = selectedVal.slice(5);
+    try {
+      const res = await fetch('/api/friends/add-registered', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(auth.token ? { 'Authorization': 'Bearer ' + auth.token } : {})
+        },
+        body: JSON.stringify({ username, color: COLORS[state.friends.length % COLORS.length] })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Could not select user');
+      friend = { ...data.friend, isRegistered: true };
+      if (!state.friends.some(f => f.id === friend.id)) {
+        state.friends.push(friend);
+      }
+    } catch (err) {
+      toast(err.message || 'Failed to connect user', 'error');
+      return;
+    }
+  }
+  if (!friend) { toast('Please select a registered user', 'error'); return; }
 
   if (!desc) {
     desc = currentSide === 'friend_owes_me'
@@ -1913,10 +2008,6 @@ async function saveTx() {
   closeModal('txModal');
   toast(`LKR ${fmt(amount)} recorded for ${friend.name}!`, 'success');
   navigate(currentPage);
-
-  if (shouldSendNotif && notifObj) {
-    showNotificationSentModal(friend, notifObj);
-  }
 }
 
 // ──────────────── Notification Engine ────────────────
@@ -1960,11 +2051,15 @@ function createAndSendNotification(friend, type, amount, desc, balanceAfter, due
     balanceAfter,
     message,
     date: new Date().toISOString(),
-    read: false
+    read: false,
+    recipientUserId: friend.registeredUserId || null,
+    senderUserId: auth.currentUser?.id || null
   };
 
   state.notifications = state.notifications || [];
-  state.notifications.push(notifObj);
+  // Registered recipients receive the notification from the server. Keep local
+  // notifications only for offline/unregistered contacts.
+  if (!friend.registeredUserId) state.notifications.push(notifObj);
 
   triggerBrowserNotification(`FriendsPay: ${friend.name}`, `${actionText} for ${desc}. ${balText}`);
 
@@ -1974,11 +2069,11 @@ function createAndSendNotification(friend, type, amount, desc, balanceAfter, due
 function triggerBrowserNotification(title, body) {
   if (!('Notification' in window)) return;
   if (Notification.permission === 'granted') {
-    try { new Notification(title, { body, icon: '💸' }); } catch(e) {}
+    try { new Notification(title, { body, icon: '💸' }); } catch (e) { }
   } else if (Notification.permission !== 'denied') {
     Notification.requestPermission().then(permission => {
       if (permission === 'granted') {
-        try { new Notification(title, { body, icon: '💸' }); } catch(e) {}
+        try { new Notification(title, { body, icon: '💸' }); } catch (e) { }
       }
     });
   }
@@ -2097,7 +2192,7 @@ function doSettle() {
     settleDirection,
     friendId: f.id,
     paymentMethod: method,
-    date: new Date().toISOString().slice(0,10),
+    date: new Date().toISOString().slice(0, 10),
     category: 'general',
     createdAt: Date.now(),
   });
@@ -2117,10 +2212,6 @@ function doSettle() {
   closeModal('settleModal');
   toast(`LKR ${fmt(settleAmt)} payment recorded for ${f.name}! ✓`, 'success');
   navigate(currentPage);
-
-  if (shouldSms && notif) {
-    showNotificationSentModal(f, notif);
-  }
 }
 
 // ──────────────── Backup / Export Engine ────────────────
@@ -2138,7 +2229,7 @@ function downloadBlob(content, filename, type) {
 
 function exportDataJson() {
   const data = JSON.stringify(state, null, 2);
-  const filename = `friendspay-backup-${new Date().toISOString().slice(0,10)}.json`;
+  const filename = `friendspay-backup-${new Date().toISOString().slice(0, 10)}.json`;
   downloadBlob(data, filename, 'application/json');
   toast('Backup downloaded successfully! ✓', 'success');
 }
@@ -2153,9 +2244,9 @@ function exportDataCsv() {
     const f = friendById(t.friendId);
     const friendName = f ? f.name : 'Unknown';
     const typeLabel = t.type === 'friend_owes_me' ? 'Friend Owes Me' : t.type === 'i_owe_friend' ? 'I Owe Friend' : t.type;
-    csv += `"${t.id}","${t.date||''}","${friendName}","${typeLabel}",${t.amount},"${t.category||''}","${(t.desc||'').replace(/"/g, '""')}","${t.dueDate||''}"\n`;
+    csv += `"${t.id}","${t.date || ''}","${friendName}","${typeLabel}",${t.amount},"${t.category || ''}","${(t.desc || '').replace(/"/g, '""')}","${t.dueDate || ''}"\n`;
   });
-  downloadBlob(csv, `friendspay-transactions-${new Date().toISOString().slice(0,10)}.csv`, 'text/csv;charset=utf-8;');
+  downloadBlob(csv, `friendspay-transactions-${new Date().toISOString().slice(0, 10)}.csv`, 'text/csv;charset=utf-8;');
   toast('Spreadsheet exported successfully! ✓', 'success');
 }
 
@@ -2163,7 +2254,7 @@ function importDataJson(e) {
   const file = e.target.files[0];
   if (!file) return;
   const reader = new FileReader();
-  reader.onload = function(evt) {
+  reader.onload = function (evt) {
     try {
       const parsed = JSON.parse(evt.target.result);
       if (parsed && Array.isArray(parsed.friends)) {
@@ -2174,7 +2265,7 @@ function importDataJson(e) {
       } else {
         toast('Invalid backup file format', 'error');
       }
-    } catch(err) {
+    } catch (err) {
       toast('Failed to read backup file', 'error');
     }
   };
@@ -2192,7 +2283,7 @@ function resetAllData() {
 
 // ──────────────── Filter transactions ────────────────
 function bindFilterEvents() {
-  ['filterType','filterFriend','filterCategory','filterSearch'].forEach(id => {
+  ['filterType', 'filterFriend', 'filterCategory', 'filterSearch'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.addEventListener('input', applyFilters);
   });
@@ -2235,7 +2326,7 @@ function applyTheme(theme) {
   state.theme = theme === 'dark' ? 'dark' : 'light';
   document.documentElement.dataset.theme = state.theme;
   const isDark = state.theme === 'dark';
-  
+
   const themeToggle = document.getElementById('themeToggle');
   if (themeToggle) themeToggle.textContent = isDark ? '☀️ Light Mode' : '🌙 Dark Mode';
 
@@ -2269,6 +2360,8 @@ function bindGlobal() {
 
   // Quick add button
   document.getElementById('quickAddBtn')?.addEventListener('click', () => openAddTransaction());
+  document.getElementById('topbarAddIcon')?.addEventListener('click', () => openAddTransaction());
+  document.getElementById('floatingAddBtn')?.addEventListener('click', () => openAddTransaction());
 
   // Modal close buttons
   document.querySelectorAll('.modal-close, .btn-secondary[data-modal], .btn-primary[data-modal]').forEach(btn => {
@@ -2335,6 +2428,7 @@ function bindGlobal() {
   // Sign out buttons (profile card, topbar, sidebar nav)
   document.getElementById('logoutBtn')?.addEventListener('click', logout);
   document.getElementById('topbarLogoutBtn')?.addEventListener('click', logout);
+  document.getElementById('topbarLogoutIcon')?.addEventListener('click', logout);
   document.getElementById('sidebarLogoutNav')?.addEventListener('click', logout);
 
   // Toggle Password visibility
@@ -2426,7 +2520,7 @@ function bindGlobal() {
           headers: { 'Content-Type': 'application/json', 'Authorization': auth.token ? 'Bearer ' + auth.token : '' },
           body: JSON.stringify({ phone, name })
         });
-      } catch(e) {}
+      } catch (e) { }
     }
     window.location.href = `sms:${phone}?body=${encodeURIComponent(smsBody)}`;
     toast('Opening SMS app to send invite!', 'success');
@@ -2445,7 +2539,7 @@ async function init() {
 
   if ('Notification' in window && Notification.permission === 'default') {
     setTimeout(() => {
-      try { Notification.requestPermission(); } catch(e) {}
+      try { Notification.requestPermission(); } catch (e) { }
     }, 2000);
   }
 
@@ -2467,7 +2561,7 @@ async function init() {
               hint.style.display = 'block';
             }
           }
-        }).catch(() => {});
+        }).catch(() => { });
     }
   }
 

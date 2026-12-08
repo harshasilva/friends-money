@@ -1,0 +1,61 @@
+-- Merging decision tree log ---
+manifest
+ADDED from C:\Users\lap.lk\Desktop\friends-money\android\app\src\main\AndroidManifest.xml:1:1-10:12
+INJECTED from C:\Users\lap.lk\Desktop\friends-money\android\app\src\main\AndroidManifest.xml:1:1-10:12
+INJECTED from C:\Users\lap.lk\Desktop\friends-money\android\app\src\main\AndroidManifest.xml:1:1-10:12
+INJECTED from C:\Users\lap.lk\Desktop\friends-money\android\app\src\main\AndroidManifest.xml:1:1-10:12
+	package
+		INJECTED from C:\Users\lap.lk\Desktop\friends-money\android\app\src\main\AndroidManifest.xml
+	android:versionName
+		INJECTED from C:\Users\lap.lk\Desktop\friends-money\android\app\src\main\AndroidManifest.xml
+	android:versionCode
+		INJECTED from C:\Users\lap.lk\Desktop\friends-money\android\app\src\main\AndroidManifest.xml
+	xmlns:android
+		ADDED from C:\Users\lap.lk\Desktop\friends-money\android\app\src\main\AndroidManifest.xml:1:11-69
+uses-permission#android.permission.INTERNET
+ADDED from C:\Users\lap.lk\Desktop\friends-money\android\app\src\main\AndroidManifest.xml:2:5-67
+	android:name
+		ADDED from C:\Users\lap.lk\Desktop\friends-money\android\app\src\main\AndroidManifest.xml:2:22-64
+application
+ADDED from C:\Users\lap.lk\Desktop\friends-money\android\app\src\main\AndroidManifest.xml:3:5-9:19
+INJECTED from C:\Users\lap.lk\Desktop\friends-money\android\app\src\main\AndroidManifest.xml:3:5-9:19
+	android:extractNativeLibs
+		INJECTED from C:\Users\lap.lk\Desktop\friends-money\android\app\src\main\AndroidManifest.xml
+	android:label
+		ADDED from C:\Users\lap.lk\Desktop\friends-money\android\app\src\main\AndroidManifest.xml:3:50-76
+	android:resizeableActivity
+		ADDED from C:\Users\lap.lk\Desktop\friends-money\android\app\src\main\AndroidManifest.xml:3:196-229
+	android:roundIcon
+		ADDED from C:\Users\lap.lk\Desktop\friends-money\android\app\src\main\AndroidManifest.xml:3:116-159
+	android:icon
+		ADDED from C:\Users\lap.lk\Desktop\friends-money\android\app\src\main\AndroidManifest.xml:3:77-115
+	android:theme
+		ADDED from C:\Users\lap.lk\Desktop\friends-money\android\app\src\main\AndroidManifest.xml:3:18-49
+	android:usesCleartextTraffic
+		ADDED from C:\Users\lap.lk\Desktop\friends-money\android\app\src\main\AndroidManifest.xml:3:160-195
+activity#com.friendspay.app.MainActivity
+ADDED from C:\Users\lap.lk\Desktop\friends-money\android\app\src\main\AndroidManifest.xml:4:9-8:20
+	android:screenOrientation
+		ADDED from C:\Users\lap.lk\Desktop\friends-money\android\app\src\main\AndroidManifest.xml:4:48-84
+	android:exported
+		ADDED from C:\Users\lap.lk\Desktop\friends-money\android\app\src\main\AndroidManifest.xml:4:85-108
+	android:name
+		ADDED from C:\Users\lap.lk\Desktop\friends-money\android\app\src\main\AndroidManifest.xml:4:19-47
+intent-filter#action:name:android.intent.action.MAIN+category:name:android.intent.category.LAUNCHER
+ADDED from C:\Users\lap.lk\Desktop\friends-money\android\app\src\main\AndroidManifest.xml:5:13-7:29
+action#android.intent.action.MAIN
+ADDED from C:\Users\lap.lk\Desktop\friends-money\android\app\src\main\AndroidManifest.xml:6:17-69
+	android:name
+		ADDED from C:\Users\lap.lk\Desktop\friends-money\android\app\src\main\AndroidManifest.xml:6:25-66
+category#android.intent.category.LAUNCHER
+ADDED from C:\Users\lap.lk\Desktop\friends-money\android\app\src\main\AndroidManifest.xml:6:69-129
+	android:name
+		ADDED from C:\Users\lap.lk\Desktop\friends-money\android\app\src\main\AndroidManifest.xml:6:79-126
+uses-sdk
+INJECTED from C:\Users\lap.lk\Desktop\friends-money\android\app\src\main\AndroidManifest.xml reason: use-sdk injection requested
+INJECTED from C:\Users\lap.lk\Desktop\friends-money\android\app\src\main\AndroidManifest.xml
+INJECTED from C:\Users\lap.lk\Desktop\friends-money\android\app\src\main\AndroidManifest.xml
+	android:targetSdkVersion
+		INJECTED from C:\Users\lap.lk\Desktop\friends-money\android\app\src\main\AndroidManifest.xml
+	android:minSdkVersion
+		INJECTED from C:\Users\lap.lk\Desktop\friends-money\android\app\src\main\AndroidManifest.xml

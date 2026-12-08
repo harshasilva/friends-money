@@ -1,0 +1,2 @@
+com.friendspay.app:style/AppTheme = 0x7f020000
+com.friendspay.app:drawable/ic_friendspay = 0x7f010000

@@ -1,0 +1,10 @@
+[
+    {
+        "merged": "C:\\Users\\lap.lk\\.gradle\\daemon\\8.13\\com.friendspay.app-debug-4:\\drawable_ic_friendspay.xml.flat",
+        "source": "C:\\Users\\lap.lk\\.gradle\\daemon\\8.13\\com.friendspay.app-main-6:\\drawable\\ic_friendspay.xml"
+    },
+    {
+        "merged": "com.friendspay.app-debug-4:/drawable_ic_friendspay.xml.flat",
+        "source": "com.friendspay.app-main-6:/drawable/ic_friendspay.xml"
+    }
+]
