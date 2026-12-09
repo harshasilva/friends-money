@@ -9,7 +9,7 @@ export default function LegacyApp({ markup }) {
     if (booted.current) return;
     booted.current = true;
     const script = document.createElement('script');
-    script.src = '/app.js?v=30';
+    script.src = '/app.js?v=31';
     script.async = true;
     script.onload = () => {
       if (typeof window.init === 'function') window.init();

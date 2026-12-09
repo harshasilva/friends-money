@@ -130,11 +130,7 @@
         <button class="nav-item active" data-page="dashboard">🏠 Dashboard</button>
         <button class="nav-item" data-page="pending">⏳ Pending <span class="nav-badge" id="navPendingBadge" style="display:none">0</span></button>
         <button class="nav-item" data-page="settle">🤝 Settle Up</button>
-        <button class="nav-item" data-page="register-user">➕ Register New User</button>
-        <button class="nav-item" data-page="users">👥 Registered Users</button>
         <button class="nav-item" data-page="history">📋 History</button>
-        <button class="nav-item" data-page="backup">💾 Backup & Export</button>
-        <button class="nav-item nav-logout" id="sidebarLogoutNav">🚪 Sign Out</button>
       </nav>
 
       <div class="sidebar-footer">
@@ -173,10 +169,6 @@
         <button class="bottom-nav-item active" data-page="dashboard">
           <span class="b-icon">🏠</span>
           <span class="b-label">Home</span>
-        </button>
-        <button class="bottom-nav-item" data-page="users">
-          <span class="b-icon">👥</span>
-          <span class="b-label">Users</span>
         </button>
         <button class="bottom-nav-item b-add-action" id="bottomAddBtn" title="Add Money Owed">
           <span class="b-add-icon">➕</span>
@@ -523,6 +515,11 @@
         <option value="other">Other</option>
       </select>
 
+      <label for="settleProofImages">Proof of payment <span class="req">*</span></label>
+      <input type="file" id="settleProofImages" accept="image/*" multiple required />
+      <small class="hint">Required from the user submitting payment. Upload up to 3 photos; the other user can review and respond without uploading proof.</small>
+      <div id="settleProofPreview" class="proof-preview"></div>
+
       <div class="notif-toggle-card" style="margin-top:12px">
         <label class="checkbox-label">
           <input type="checkbox" id="settleSmsCheck" checked />
@@ -536,6 +533,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=30"></script>
+  <script src="app.js?v=31"></script>
 </body>
 </html>

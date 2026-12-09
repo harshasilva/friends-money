@@ -14,6 +14,7 @@ let state = {
 
 let currentSide = 'friend_owes_me'; // 'friend_owes_me' | 'i_owe_friend'
 let currentPage = 'dashboard';
+let accountSection = 'details';
 let selectedColor = '#6c63ff';
 let selectedBalDir = 'add';
 let settleMode = 'full'; // 'full' | 'partial'
@@ -893,6 +894,11 @@ function navigate(page) {
   } else if (page !== 'pending' && page !== 'change-credentials' && hasPendingForCurrentUser()) {
     page = 'pending';
   }
+  const accountSections = { 'register-user': 'register', users: 'users', backup: 'backup' };
+  if (accountSections[page]) {
+    accountSection = accountSections[page];
+    page = 'account';
+  }
   document.getElementById('appLayout')?.classList.toggle(
     'credentials-required',
     Boolean(auth.currentUser?.mustChangeCredentials)
@@ -977,17 +983,42 @@ function renderChangeCredentialsPage() {
 }
 
 function renderAccountPage() {
-  setTimeout(() => document.getElementById('accountDetailsForm')?.addEventListener('submit', updateAccountDetails), 0);
+  setTimeout(() => {
+    if (accountSection === 'details') document.getElementById('accountDetailsForm')?.addEventListener('submit', updateAccountDetails);
+    if (accountSection === 'register') bindRegisterUserPage();
+  }, 0);
+  const tabs = [
+    ['details', '👤 Account Details'],
+    ['register', '➕ Register New User'],
+    ['users', '👥 Registered Users'],
+    ['backup', '💾 Backup & Export']
+  ];
+  let sectionContent;
+  if (accountSection === 'register') sectionContent = renderRegisterUserPage();
+  else if (accountSection === 'users') sectionContent = renderRegisteredUsers();
+  else if (accountSection === 'backup') sectionContent = renderBackup();
+  else sectionContent = renderAccountDetailsForm();
+  return `<div class="section-heading"><div><h2>👤 Account Details</h2><p>Manage your profile and account tools.</p></div></div>
+    <div class="account-section-tabs" role="tablist">${tabs.map(([key, label]) => `<button type="button" role="tab" aria-selected="${accountSection === key}" class="account-section-tab ${accountSection === key ? 'active' : ''}" onclick="showAccountSection('${key}')">${label}</button>`).join('')}</div>
+    <div class="account-section-content">${sectionContent}</div>`;
+}
+
+function renderAccountDetailsForm() {
   const user = auth.currentUser || {};
-  return `<div class="section-heading"><div><h2>👤 Account Details</h2><p>Update your FriendsPay profile information.</p></div></div>
-    <div class="panel auth-panel-inner"><form id="accountDetailsForm" class="auth-form">
-      <div class="form-group"><label>Username <span class="req">*</span></label><input id="accountUsername" required minlength="3" value="${esc(user.username || '')}" /></div>
+  return `<div class="panel auth-panel-inner"><form id="accountDetailsForm" class="auth-form">
+      <div class="form-group"><label for="accountUsername">Username</label><input id="accountUsername" value="${esc(user.username || '')}" readonly aria-describedby="accountUsernameHelp" /><small id="accountUsernameHelp" class="hint">Usernames cannot be changed here.</small></div>
       <div class="form-group"><label>Display Name</label><input id="accountDisplayName" value="${esc(user.displayName || '')}" /></div>
       <div class="form-group"><label>Mobile Number</label><input id="accountPhone" type="tel" value="${esc(user.phone || '')}" /></div>
       <div class="form-group"><label>New Password</label><input id="accountPassword" type="password" minlength="4" placeholder="Leave blank to keep current password" /></div>
       <div class="form-group"><label>Confirm New Password</label><input id="accountPasswordConfirm" type="password" minlength="4" /></div>
       <button class="btn-auth-submit" type="submit">Save Account Details</button>
     </form></div>`;
+}
+
+function showAccountSection(section) {
+  if (!['details', 'register', 'users', 'backup'].includes(section)) return;
+  accountSection = section;
+  navigate('account');
 }
 
 async function updateAccountDetails(e) {
@@ -1118,7 +1149,7 @@ async function loadRegisteredUsersList(query = '') {
           </div>
           ${existingFriend && Math.abs(b) > 0.01 ? `
             <div class="friend-card-actions">
-              <button class="btn-primary btn-sm" style="width:100%" onclick="openSettle('${existingFriend.id}')">🤝 Settle</button>
+              ${getFriendBalance(existingFriend.id) < -0.01 ? `<button class="btn-primary btn-sm" style="width:100%" onclick="openSettle('${existingFriend.id}')">🤝 Settle</button>` : ''}
             </div>
           ` : ''}
         </div>
@@ -1195,7 +1226,7 @@ function renderDashboard() {
         </div>
         <div class="side-friend-actions">
           ${isOweMe ? `<button class="btn-sm btn-receive" onclick="openAddTransaction('${f.id}', 'friend_owes_me')">🟢 Add Owed</button>` : ''}
-          <button class="btn-primary btn-sm" onclick="openSettle('${f.id}')">🤝 Settle</button>
+          ${!isOweMe ? `<button class="btn-primary btn-sm" onclick="openSettle('${f.id}')">🤝 Settle</button>` : ''}
           <button class="btn-outline btn-sm" onclick="openLedger('${f.id}')">📋 Ledger</button>
           <button class="btn-outline btn-sm" onclick="openNotifyFriendModal('${f.id}')">💬 SMS</button>
         </div>
@@ -1286,7 +1317,7 @@ function renderFriends() {
       </div>
 
       <div class="friend-card-actions">
-        <button class="btn-primary btn-sm" onclick="openSettle('${f.id}')">🤝 Settle</button>
+        ${getFriendBalance(f.id) < -0.01 ? `<button class="btn-primary btn-sm" onclick="openSettle('${f.id}')">🤝 Settle</button>` : ''}
         <button class="btn-outline" onclick="openLedger('${f.id}')">📋 Ledger</button>
         <button class="btn-outline" onclick="openNotifyFriendModal('${f.id}')">💬 SMS</button>
         <button class="btn-outline" onclick="openEditFriend('${f.id}')">✏️ Edit</button>
@@ -1668,9 +1699,11 @@ function renderSettle() {
     const title = isFriendOwes
       ? `<b>${esc(f.name)}</b> owes you LKR ${fmt(b)}`
       : `You owe <b>${esc(f.name)}</b> LKR ${fmt(Math.abs(b))}`;
+    const latestSettlement = [...state.transactions].reverse().find(tx => tx.friendId === f.id && (tx.type === 'payment' || tx.type === 'settle'));
+    const statusText = latestSettlement?.approvalStatus || 'No settlement request';
     const sub = isFriendOwes
-      ? `Click when ${esc(f.name)} pays (Full or Partial)`
-      : `Click when you pay ${esc(f.name)} (Full or Partial)`;
+      ? `Waiting for ${esc(f.name)} to pay · Latest status: ${esc(statusText)}`
+      : `Submit a payment with proof for ${esc(f.name)} · Latest status: ${esc(statusText)}`;
 
     return `<div class="settle-card">
       <div class="avatar" style="background:${f.color}">${initials(f.name)}</div>
@@ -1681,7 +1714,8 @@ function renderSettle() {
       <div class="settle-amount" style="color:${isFriendOwes ? 'var(--green)' : 'var(--red)'}">
         LKR ${fmt(Math.abs(b))}
       </div>
-      <button class="btn-primary btn-sm" onclick="openSettle('${f.id}')">Settle Up</button>
+      <button class="btn-outline btn-sm" onclick="showSettlementStatus('${f.id}')">📋 View Status</button>
+      ${!isFriendOwes ? `<button class="btn-primary btn-sm" onclick="openSettle('${f.id}')">Settle Up</button>` : ''}
     </div>`;
   }).join('');
 
@@ -2412,7 +2446,12 @@ function updateSettleRemainingHint() {
 function openSettle(id) {
   settleFriendId = id;
   const f = friendById(id);
+  if (!f) return;
   const b = getFriendBalance(id);
+  if (b > 0.01) {
+    toast('Only the person who owes can submit a settlement request.', 'error');
+    return;
+  }
   if (Math.abs(b) <= 0.01) {
     toast(`${f.name} is already fully settled!`, 'success');
     return;
@@ -2420,6 +2459,10 @@ function openSettle(id) {
 
   setSettleMode('full');
   document.getElementById('settleCustomAmount').value = '';
+  const proofInput = document.getElementById('settleProofImages');
+  if (proofInput) proofInput.value = '';
+  const proofPreview = document.getElementById('settleProofPreview');
+  if (proofPreview) proofPreview.innerHTML = '';
 
   const isFriendOwes = b > 0;
   const title = isFriendOwes
@@ -2438,7 +2481,33 @@ function openSettle(id) {
 
 async function doSettle() {
   const f = friendById(settleFriendId);
+  if (!f) return;
   const b = getFriendBalance(settleFriendId);
+  if (b >= -0.01) {
+    toast('Only the person who owes can submit a settlement request.', 'error');
+    closeModal('settleModal');
+    return;
+  }
+  const proofFiles = [...(document.getElementById('settleProofImages')?.files || [])];
+  if (!proofFiles.length) {
+    toast('Add at least one proof photo before submitting the settlement.', 'error');
+    document.getElementById('settleProofImages')?.focus();
+    return;
+  }
+  if (proofFiles.length > 3 || proofFiles.some(file => !file.type.startsWith('image/'))) {
+    toast('Choose 1 to 3 image proof photos.', 'error');
+    return;
+  }
+  const proofImages = await Promise.all(proofFiles.map(file => new Promise(resolve => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => resolve(null);
+    reader.readAsDataURL(file);
+  })));
+  if (proofImages.some(image => typeof image !== 'string' || !image.startsWith('data:image/'))) {
+    toast('Could not read one of the proof photos. Please select them again.', 'error');
+    return;
+  }
   const totalAmt = Math.abs(b);
   const method = document.getElementById('settleMethod').value;
   let settleAmt = totalAmt;
@@ -2454,8 +2523,7 @@ async function doSettle() {
     }
   }
 
-  const isFriendOwes = b > 0;
-  const settleDirection = isFriendOwes ? 'friend_paid' : 'i_paid';
+  const settleDirection = 'i_paid';
 
   const settlementTx = {
     id: uid(),
@@ -2470,6 +2538,7 @@ async function doSettle() {
     date: new Date().toISOString().slice(0, 10),
     category: 'general',
     approvalStatus: f.registeredUserId ? 'pending' : 'accepted',
+    proofImages,
     createdAt: Date.now(),
   };
   state.transactions.push(settlementTx);
@@ -2492,6 +2561,28 @@ async function doSettle() {
   closeModal('settleModal');
   toast(f.registeredUserId ? `Settlement request sent to ${f.name} for approval.` : `LKR ${fmt(settleAmt)} settlement recorded for ${f.name}.`, 'success');
   navigate(currentPage);
+}
+
+function showSettlementStatus(friendId) {
+  const friend = friendById(friendId);
+  if (!friend) return;
+  const items = [...state.transactions]
+    .filter(tx => tx.friendId === friendId && (tx.type === 'payment' || tx.type === 'settle'))
+    .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  let modal = document.getElementById('settlementStatusModal');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'settlementStatusModal';
+    modal.className = 'modal modal-lg';
+    document.body.appendChild(modal);
+  }
+  const rows = items.length ? items.map(tx => {
+    const status = tx.approvalStatus || 'accepted';
+    const proofs = Array.isArray(tx.proofImages) ? tx.proofImages.filter(image => typeof image === 'string' && image.startsWith('data:image/')).length : 0;
+    return `<article class="settlement-status-row"><div><strong>LKR ${fmt(tx.amount)}</strong><span class="settlement-status-badge ${esc(status)}">${esc(status.charAt(0).toUpperCase() + status.slice(1))}</span></div><p>${esc(tx.desc || 'Settlement')}</p><small>${tx.date ? new Date(tx.date).toLocaleDateString('en-LK') : ''} · ${proofs} proof photo${proofs === 1 ? '' : 's'}</small><button class="btn-secondary btn-sm" type="button" onclick="closeModal('settlementStatusModal');openTransactionDetails('${tx.id}')">View details &amp; proof</button></article>`;
+  }).join('') : '<div class="empty"><p>No settlement requests yet.</p></div>';
+  modal.innerHTML = `<div class="modal-header"><h2>📋 Settlement Status · ${esc(friend.name)}</h2><button class="modal-close" type="button" aria-label="Close" onclick="closeModal('settlementStatusModal')">✕</button></div><div class="modal-body"><p class="hint">Pending requests change the balance only after the other user accepts.</p><div class="settlement-status-list">${rows}</div></div><div class="modal-footer"><button class="btn-secondary" type="button" onclick="closeModal('settlementStatusModal')">Close</button></div>`;
+  openModal('settlementStatusModal');
 }
 
 // ──────────────── Backup / Export Engine ────────────────
@@ -2638,7 +2729,10 @@ function bindGlobal() {
     document.getElementById('sidebar')?.classList.toggle('open'));
   document.getElementById('sidebarClose')?.addEventListener('click', () =>
     document.getElementById('sidebar')?.classList.remove('open'));
-  document.getElementById('userProfileCard')?.addEventListener('click', () => navigate('account'));
+  document.getElementById('userProfileCard')?.addEventListener('click', () => {
+    accountSection = 'details';
+    navigate('account');
+  });
   document.getElementById('userProfileCard')?.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' || e.key === ' ') navigate('account');
   });
@@ -2691,6 +2785,17 @@ function bindGlobal() {
   document.getElementById('settleFullBtn')?.addEventListener('click', () => setSettleMode('full'));
   document.getElementById('settlePartialBtn')?.addEventListener('click', () => setSettleMode('partial'));
   document.getElementById('settleCustomAmount')?.addEventListener('input', updateSettleRemainingHint);
+  document.getElementById('settleProofImages')?.addEventListener('change', e => {
+    const files = [...e.target.files];
+    const preview = document.getElementById('settleProofPreview');
+    if (files.length > 3 || files.some(file => !file.type.startsWith('image/'))) {
+      e.target.value = '';
+      if (preview) preview.innerHTML = '';
+      toast('Choose 1 to 3 image proof photos.', 'error');
+      return;
+    }
+    if (preview) preview.innerHTML = files.map((file, index) => `<div class="proof-thumb"><img src="${URL.createObjectURL(file)}" alt="Settlement proof preview ${index + 1}"><span>${esc(file.name)}</span></div>`).join('');
+  });
 
   // Confirm PIN modal OK
   document.getElementById('confirmOkBtn')?.addEventListener('click', () => {

@@ -554,6 +554,15 @@ a { text-decoration: none; }
 .settle-card .settle-title { font-weight: 700; font-size: 0.98rem; }
 .settle-card .settle-sub { font-size: 0.82rem; color: var(--text2); margin-top: 3px; }
 .settle-card .settle-amount { font-size: 1.15rem; font-weight: 800; margin-right: 12px; }
+.settlement-status-list { display:grid; gap:12px; margin-top:14px; }
+.settlement-status-row { display:grid; gap:7px; padding:14px; border:1px solid var(--border); border-radius:12px; background:var(--bg3); }
+.settlement-status-row > div { display:flex; justify-content:space-between; align-items:center; gap:10px; }
+.settlement-status-row p { margin:0; color:var(--text2); }
+.settlement-status-row small { color:var(--text2); }
+.settlement-status-badge { padding:4px 9px; border-radius:999px; background:var(--accent-soft); color:var(--accent); font-size:.78rem; font-weight:700; }
+.settlement-status-badge.accepted { background:var(--green-soft); color:var(--green); }
+.settlement-status-badge.rejected { background:var(--red-soft); color:var(--red); }
+.settlement-status-badge.pending { background:var(--orange-soft); color:var(--orange); }
 
 /* ─── Modal ─── */
 .modal-backdrop {
@@ -939,6 +948,11 @@ html, body { max-width: 100%; overflow-x: hidden; }
 }
 .user-profile-card[role="button"] { cursor: pointer; }
 .user-profile-card[role="button"]:hover { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.account-section-tabs { display:flex; gap:8px; overflow-x:auto; padding:4px 2px 12px; margin-bottom:12px; }
+.account-section-tab { flex:0 0 auto; border:1px solid var(--border); border-radius:999px; padding:9px 14px; background:var(--bg2); color:var(--text2); font-weight:700; font-size:.86rem; }
+.account-section-tab:hover { border-color:var(--accent); color:var(--accent); }
+.account-section-tab.active { color:#fff; border-color:transparent; background:linear-gradient(135deg,var(--accent),#7c3aed); box-shadow:var(--shadow-sm); }
+.account-section-content { min-width:0; }
 .success-box {
   padding: 16px 18px;
   border-radius: 14px;

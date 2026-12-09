@@ -431,15 +431,12 @@ const server = http.createServer(async (req, res) => {
     try {
       const sessionUser = getSessionUser(req);
       if (!sessionUser) return sendJson(res, 401, { error: 'Please sign in first.' });
-      const { username, displayName, phone, password } = await parseRequestBody(req);
-      const cleanUsername = (username || '').trim().toLowerCase();
-      const cleanName = (displayName || '').trim() || cleanUsername;
+      const { displayName, phone, password } = await parseRequestBody(req);
       const cleanPhone = (phone || '').trim();
-      if (cleanUsername.length < 3) return sendJson(res, 400, { error: 'Username must be at least 3 characters.' });
-      if (db.prepare('SELECT id FROM users WHERE LOWER(username) = ? AND id != ?').get(cleanUsername, sessionUser.id)) {
-        return sendJson(res, 409, { error: 'Username is already taken.' });
-      }
-      const row = db.prepare('SELECT inviteCode FROM users WHERE id = ?').get(sessionUser.id);
+      const row = db.prepare('SELECT username, inviteCode FROM users WHERE id = ?').get(sessionUser.id);
+      if (!row) return sendJson(res, 404, { error: 'Account not found.' });
+      const cleanUsername = row.username;
+      const cleanName = (displayName || '').trim() || cleanUsername;
       const inviteCode = row?.inviteCode || ('FP-' + cleanUsername.toUpperCase());
       if (password && password.length < 4) return sendJson(res, 400, { error: 'Password must be at least 4 characters.' });
       if (password) {
@@ -731,6 +728,49 @@ const server = http.createServer(async (req, res) => {
         const payload = JSON.parse(body);
         const { friends = [], transactions = [], notifications = [], theme = 'light' } = payload;
         const currentUser = getSessionUser(req);
+
+        // A new settlement can only be submitted by the owing account, and
+        // that payer must attach at least one proof image. The recipient only
+        // reviews and accepts or rejects the request, so needs no upload.
+        if (currentUser) {
+          for (const tx of transactions) {
+            if ((tx.type !== 'payment' && tx.type !== 'settle') || db.prepare('SELECT id FROM transactions WHERE id = ?').get(tx.id)) continue;
+            if (tx.settleDirection !== 'i_paid') {
+              return sendJson(res, 403, { error: 'Only the owing user can submit a settlement.' });
+            }
+            const proofs = Array.isArray(tx.proofImages) ? tx.proofImages.filter(image => typeof image === 'string' && image.startsWith('data:image/')) : [];
+            if (!proofs.length || proofs.length > 3) {
+              return sendJson(res, 400, { error: 'A settlement requires 1 to 3 proof photos.' });
+            }
+            const friend = db.prepare('SELECT registeredUserId, ownerUserId FROM friends WHERE id = ?').get(tx.friendId);
+            if (!friend?.registeredUserId || (friend.ownerUserId && friend.ownerUserId !== currentUser.id)) {
+              return sendJson(res, 400, { error: 'Settlement requires a registered friend linked to your account.' });
+            }
+            if (tx.approvalStatus !== 'pending' || tx.approvalUserId !== friend.registeredUserId) {
+              return sendJson(res, 400, { error: 'Settlement must be sent to the other user for approval.' });
+            }
+            const debtEntries = db.prepare(`
+              SELECT type, amount, creditorUserId, debtorUserId
+              FROM transactions
+              WHERE approvalStatus = 'accepted'
+                AND ((creditorUserId = ? AND debtorUserId = ?) OR (creditorUserId = ? AND debtorUserId = ?))
+            `).all(currentUser.id, friend.registeredUserId, friend.registeredUserId, currentUser.id);
+            let signedBalance = 0;
+            for (const entry of debtEntries) {
+              if (entry.type === 'payment' || entry.type === 'settle') {
+                if (entry.debtorUserId === currentUser.id) signedBalance += Number(entry.amount) || 0;
+                else if (entry.creditorUserId === currentUser.id) signedBalance -= Number(entry.amount) || 0;
+              } else {
+                if (entry.creditorUserId === currentUser.id) signedBalance += Number(entry.amount) || 0;
+                else if (entry.debtorUserId === currentUser.id) signedBalance -= Number(entry.amount) || 0;
+              }
+            }
+            const amountOwedByCurrentUser = Math.max(0, -signedBalance);
+            if (amountOwedByCurrentUser <= 0.01 || Number(tx.amount) > amountOwedByCurrentUser + 0.01) {
+              return sendJson(res, 400, { error: 'You can only settle an existing balance that you owe.' });
+            }
+          }
+        }
 
         // Save inside transaction
         db.exec('BEGIN TRANSACTION;');
