@@ -729,9 +729,9 @@ const server = http.createServer(async (req, res) => {
         const { friends = [], transactions = [], notifications = [], theme = 'light' } = payload;
         const currentUser = getSessionUser(req);
 
-        // A new settlement can only be submitted by the owing account, and
-        // that payer must attach at least one proof image. The recipient only
-        // reviews and accepts or rejects the request, so needs no upload.
+        // A new settlement can only be submitted by the owing account.
+        // Proof is optional for the payer; any attached images are reviewable
+        // by the recipient, who can accept or reject without uploading proof.
         if (currentUser) {
           for (const tx of transactions) {
             if ((tx.type !== 'payment' && tx.type !== 'settle') || db.prepare('SELECT id FROM transactions WHERE id = ?').get(tx.id)) continue;
@@ -739,8 +739,8 @@ const server = http.createServer(async (req, res) => {
               return sendJson(res, 403, { error: 'Only the owing user can submit a settlement.' });
             }
             const proofs = Array.isArray(tx.proofImages) ? tx.proofImages.filter(image => typeof image === 'string' && image.startsWith('data:image/')) : [];
-            if (!proofs.length || proofs.length > 3) {
-              return sendJson(res, 400, { error: 'A settlement requires 1 to 3 proof photos.' });
+            if (proofs.length > 3) {
+              return sendJson(res, 400, { error: 'A settlement can include up to 3 proof photos.' });
             }
             const friend = db.prepare('SELECT registeredUserId, ownerUserId FROM friends WHERE id = ?').get(tx.friendId);
             if (!friend?.registeredUserId || (friend.ownerUserId && friend.ownerUserId !== currentUser.id)) {

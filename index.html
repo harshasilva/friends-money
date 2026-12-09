@@ -515,9 +515,9 @@
         <option value="other">Other</option>
       </select>
 
-      <label for="settleProofImages">Proof of payment <span class="req">*</span></label>
-      <input type="file" id="settleProofImages" accept="image/*" multiple required />
-      <small class="hint">Required from the user submitting payment. Upload up to 3 photos; the other user can review and respond without uploading proof.</small>
+      <label for="settleProofImages">Proof of payment (optional)</label>
+      <input type="file" id="settleProofImages" accept="image/*" multiple />
+      <small class="hint">Attach up to 3 photos for the other user to review. Proof is optional.</small>
       <div id="settleProofPreview" class="proof-preview"></div>
 
       <div class="notif-toggle-card" style="margin-top:12px">
@@ -533,6 +533,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=31"></script>
+  <script src="app.js?v=32"></script>
 </body>
 </html>

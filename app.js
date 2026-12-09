@@ -2489,13 +2489,8 @@ async function doSettle() {
     return;
   }
   const proofFiles = [...(document.getElementById('settleProofImages')?.files || [])];
-  if (!proofFiles.length) {
-    toast('Add at least one proof photo before submitting the settlement.', 'error');
-    document.getElementById('settleProofImages')?.focus();
-    return;
-  }
   if (proofFiles.length > 3 || proofFiles.some(file => !file.type.startsWith('image/'))) {
-    toast('Choose 1 to 3 image proof photos.', 'error');
+    toast('Choose up to 3 image proof photos.', 'error');
     return;
   }
   const proofImages = await Promise.all(proofFiles.map(file => new Promise(resolve => {
@@ -2791,7 +2786,7 @@ function bindGlobal() {
     if (files.length > 3 || files.some(file => !file.type.startsWith('image/'))) {
       e.target.value = '';
       if (preview) preview.innerHTML = '';
-      toast('Choose 1 to 3 image proof photos.', 'error');
+      toast('Choose up to 3 image proof photos.', 'error');
       return;
     }
     if (preview) preview.innerHTML = files.map((file, index) => `<div class="proof-thumb"><img src="${URL.createObjectURL(file)}" alt="Settlement proof preview ${index + 1}"><span>${esc(file.name)}</span></div>`).join('');
