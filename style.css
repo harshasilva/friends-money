@@ -1951,3 +1951,22 @@ body {
   .modal-footer button { min-width: 0; }
   .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 }
+
+/* First login: keep the required credential form and sign-out available only. */
+.app-layout.credentials-required .sidebar,
+.app-layout.credentials-required .hamburger,
+.app-layout.credentials-required .mobile-bottom-nav,
+.app-layout.credentials-required .floating-add-btn,
+.app-layout.credentials-required #quickAddBtn {
+  display: none !important;
+}
+.app-layout.credentials-required .main-wrapper {
+  margin-left: 0 !important;
+  padding-bottom: 0 !important;
+}
+.app-layout.credentials-required .topbar-actions > :not(#topbarLogoutBtn) {
+  display: none !important;
+}
+.app-layout.credentials-required .topbar-actions {
+  margin-left: auto;
+}

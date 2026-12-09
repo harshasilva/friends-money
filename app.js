@@ -99,9 +99,28 @@ async function load() {
   updateDatabaseBadge(false);
 }
 
+function cacheStateLocally() {
+  try {
+    localStorage.setItem('fp_state', JSON.stringify(state));
+  } catch (err) {
+    // Proof images belong in SQLite, not the browser's small localStorage quota.
+    // Keep a lightweight offline cache and never let a quota error block the server save.
+    if (err?.name !== 'QuotaExceededError') return;
+    try {
+      const compactState = {
+        ...state,
+        transactions: (state.transactions || []).map(({ proofImages, ...tx }) => tx)
+      };
+      localStorage.setItem('fp_state', JSON.stringify(compactState));
+    } catch (_) {
+      // The browser cache is optional; server persistence below remains authoritative.
+    }
+  }
+}
+
 function save() {
-  // Save to localStorage as instant offline cache
-  localStorage.setItem('fp_state', JSON.stringify(state));
+  // Keep a best-effort offline cache; photo proofs are saved to SQLite.
+  cacheStateLocally();
   updateNotifBadges();
 
   // If connected or on http, save directly to SQLite database file
@@ -325,9 +344,15 @@ async function showApp() {
   const appLayout = document.getElementById('appLayout');
   if (authView) authView.style.display = 'none';
   if (appLayout) appLayout.style.display = 'flex';
+  const mustChangeCredentials = Boolean(auth.currentUser?.mustChangeCredentials);
+  appLayout?.classList.toggle('credentials-required', mustChangeCredentials);
   renderUserProfile();
+  if (mustChangeCredentials) {
+    navigate('change-credentials');
+    return;
+  }
   await load();
-  navigate(auth.currentUser?.mustChangeCredentials ? 'change-credentials' : (hasPendingForCurrentUser() ? 'pending' : 'dashboard'));
+  navigate(hasPendingForCurrentUser() ? 'pending' : 'dashboard');
 }
 
 function showAuth() {
@@ -335,6 +360,7 @@ function showAuth() {
   const appLayout = document.getElementById('appLayout');
   if (authView) authView.style.display = 'flex';
   if (appLayout) appLayout.style.display = 'none';
+  appLayout?.classList.remove('credentials-required');
 }
 
 async function checkAuthStatus() {
@@ -862,9 +888,15 @@ function renderInvitePage() {
 
 // ──────────────── Render router ────────────────
 function navigate(page) {
-  if (page !== 'pending' && page !== 'change-credentials' && hasPendingForCurrentUser()) {
+  if (auth.currentUser?.mustChangeCredentials && page !== 'change-credentials') {
+    page = 'change-credentials';
+  } else if (page !== 'pending' && page !== 'change-credentials' && hasPendingForCurrentUser()) {
     page = 'pending';
   }
+  document.getElementById('appLayout')?.classList.toggle(
+    'credentials-required',
+    Boolean(auth.currentUser?.mustChangeCredentials)
+  );
   currentPage = page;
   document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.page === page));
   document.querySelectorAll('.bottom-nav-item[data-page]').forEach(b => b.classList.toggle('active', b.dataset.page === page));

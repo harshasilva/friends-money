@@ -246,6 +246,28 @@ const server = http.createServer(async (req, res) => {
   const parsedUrl = new URL(req.url, 'http://' + (req.headers.host || 'localhost:3000'));
   const urlPath = parsedUrl.pathname;
 
+  // Newly provisioned accounts must update their temporary credentials before
+  // reading or changing any application data. Keep session recovery, sign-out,
+  // and the credential update endpoint available so the user can complete it.
+  const allowedDuringCredentialChange = new Set([
+    '/api/status',
+    '/api/auth/me',
+    '/api/auth/logout',
+    '/api/auth/change-credentials'
+  ]);
+  if (urlPath.startsWith('/api/') && !allowedDuringCredentialChange.has(urlPath)) {
+    const sessionUser = getSessionUser(req);
+    if (sessionUser) {
+      const userRow = db.prepare('SELECT mustChangeCredentials FROM users WHERE id = ?').get(sessionUser.id);
+      if (userRow?.mustChangeCredentials) {
+        return sendJson(res, 403, {
+          error: 'Change your temporary username and password before continuing.',
+          mustChangeCredentials: true
+        });
+      }
+    }
+  }
+
   // 1. API: Get Status
   if (urlPath === '/api/status' && req.method === 'GET') {
     const userCount = db.prepare('SELECT COUNT(*) as count FROM users').get().count;
