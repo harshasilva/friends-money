@@ -738,7 +738,7 @@ html, body { max-width: 100%; overflow-x: hidden; }
 
 /* Some Android WebViews report a desktop CSS width. Keep the app single-column
    and prevent cards, tables, and action rows from creating horizontal overflow. */
-@media (max-width: 1400px) {
+@media (max-width: 768px) {
   html, body { width: 100%; max-width: 100%; overflow-x: hidden !important; }
   .app-layout, .main-wrapper, .content { width: 100% !important; max-width: 100% !important; min-width: 0 !important; }
   .dashboard-grid, .both-sides-dashboard-grid, .analytics-grid,
@@ -946,10 +946,11 @@ html, body { max-width: 100%; overflow-x: hidden; }
   line-height: 1.75;
 }
 .success-box small { color: var(--text2); }
-.friend-checkbox-list { display:grid; gap:4px; margin:4px 0; max-height:150px; overflow:auto; }
+.friend-checkbox-list { display:grid; gap:2px; margin:4px 0; max-height:150px; overflow:auto; }
 .friend-picker-toggle { width:100%; display:flex; justify-content:space-between; align-items:center; padding:9px 12px; margin-top:5px; border:1px solid var(--border); border-radius:10px; background:var(--bg3); color:var(--text); font-weight:700; }
 .friend-picker-toggle:hover { border-color:var(--accent); background:var(--accent-soft); }
-.friend-checkbox-item { display:flex; align-items:center; gap:8px; padding:7px 10px; border:1px solid var(--border); border-radius:9px; background:var(--bg3); color:var(--text); cursor:pointer; transition:all var(--transition); }
+.friend-checkbox-item { display:flex; align-items:center; gap:8px; padding:5px 10px; margin:0; border:1px solid var(--border); border-radius:9px; background:var(--bg3); color:var(--text); cursor:pointer; transition:all var(--transition); }
+.modal-body .friend-checkbox-item { margin:0; }
 .friend-checkbox-item:hover { border-color:var(--accent); background:var(--accent-soft); }
 .friend-checkbox-item input { width:18px; height:18px; accent-color:var(--accent); flex:0 0 auto; }
 .friend-checkbox-item:has(input:checked) { border-color:var(--accent); background:var(--accent-soft); box-shadow:0 0 0 2px var(--accent-soft); }
@@ -1917,3 +1918,36 @@ body {
 
 
 
+
+.pending-assignment-list { display:grid; gap:14px; max-width:900px; }
+.pending-assignment { padding:18px; border:1px solid var(--border); border-left:4px solid var(--accent); border-radius:14px; background:var(--bg2); box-shadow:var(--shadow-sm); }
+.pending-assignment.is-rejected { border-left-color:var(--red); }
+.pending-assignment-top,.pending-actions { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.pending-status { padding:5px 9px; border-radius:99px; background:var(--accent-soft); color:var(--accent); font-size:.78rem; font-weight:700; }
+.pending-status.rejected { background:var(--red-soft); color:var(--red); }
+.pending-assignment-amount { margin-top:12px; color:var(--text); font-size:1.35rem; font-weight:800; }
+.pending-assignment-reason { margin:5px 0 8px; color:var(--text2); }
+.pending-actions { justify-content:flex-start; margin-top:14px; }
+.pending-rejection { margin-top:12px; padding:12px; border-radius:10px; background:var(--red-soft); color:var(--text); }
+.pending-rejection strong { color:var(--red); }
+.pending-rejection p { margin:5px 0 10px; }
+.proof-preview { display:flex; flex-wrap:wrap; gap:10px; margin:10px 0 14px; }
+.proof-thumb { width:110px; display:grid; gap:5px; color:var(--text2); font-size:.75rem; overflow:hidden; }
+.proof-thumb img { width:110px; height:84px; object-fit:cover; border-radius:10px; border:1px solid var(--border); }
+.pending-reject-form { display:grid; gap:8px; margin-top:12px; max-width:520px; }
+.pending-reject-form textarea { width:100%; padding:10px 12px; border:1px solid var(--border); border-radius:10px; background:var(--bg3); color:var(--text); font:inherit; resize:vertical; }
+
+@media (max-width: 600px) {
+  .content { padding: 12px 10px 92px; }
+  .section-heading { align-items: flex-start; gap: 10px; flex-wrap: wrap; }
+  .section-heading > div { min-width: 0; }
+  .pending-assignment { padding: 14px; }
+  .pending-assignment-top { align-items: flex-start; }
+  .pending-assignment-top strong { overflow-wrap: anywhere; }
+  .pending-status { text-align: center; flex: 0 0 auto; }
+  .pending-actions { flex-wrap: wrap; }
+  .proof-thumb, .proof-thumb img { width: min(28vw, 110px); }
+  .modal-footer { gap: 8px; }
+  .modal-footer button { min-width: 0; }
+  .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+}

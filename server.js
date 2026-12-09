@@ -110,6 +110,20 @@ try { db.exec("ALTER TABLE friends ADD COLUMN ownerUserId TEXT;"); } catch(e) {}
 try { db.exec("ALTER TABLE transactions ADD COLUMN creatorUserId TEXT;"); } catch(e) {}
 try { db.exec("ALTER TABLE transactions ADD COLUMN creditorUserId TEXT;"); } catch(e) {}
 try { db.exec("ALTER TABLE transactions ADD COLUMN debtorUserId TEXT;"); } catch(e) {}
+try { db.exec("ALTER TABLE transactions ADD COLUMN approvalStatus TEXT DEFAULT 'accepted';"); } catch(e) {}
+try { db.exec("ALTER TABLE transactions ADD COLUMN rejectionReason TEXT;"); } catch(e) {}
+try { db.exec("ALTER TABLE transactions ADD COLUMN rejectionCleared INTEGER DEFAULT 0;"); } catch(e) {}
+try { db.exec("ALTER TABLE transactions ADD COLUMN proofImages TEXT;"); } catch(e) {}
+try { db.exec("ALTER TABLE transactions ADD COLUMN approvalUserId TEXT;"); } catch(e) {}
+
+// Automatically accept assignments that have remained pending for three days.
+const THREE_DAYS_MS = 3 * 24 * 60 * 60 * 1000;
+function acceptExpiredAssignments() {
+  const cutoff = Date.now() - THREE_DAYS_MS;
+  db.prepare("UPDATE transactions SET approvalStatus = 'accepted' WHERE approvalStatus = 'pending' AND CAST(createdAt AS INTEGER) <= ?").run(cutoff);
+}
+acceptExpiredAssignments();
+setInterval(acceptExpiredAssignments, 60 * 1000);
 
 // Clean up any manual unregistered friends so only registered users appear
 try {
@@ -648,6 +662,7 @@ const server = http.createServer(async (req, res) => {
 
           return {
             ...tx,
+            proofImages: (() => { try { return JSON.parse(tx.proofImages || '[]'); } catch { return []; } })(),
             friendId,
             type,
             settleDirection
@@ -720,10 +735,12 @@ const server = http.createServer(async (req, res) => {
 
         // Save transactions
         const insertTx = db.prepare(`
-          INSERT OR REPLACE INTO transactions (id, creatorUserId, creditorUserId, debtorUserId, type, desc, amount, friendId, dueDate, paymentMethod, settleDirection, date, category, createdAt)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          INSERT OR REPLACE INTO transactions (id, creatorUserId, creditorUserId, debtorUserId, type, desc, amount, friendId, dueDate, paymentMethod, settleDirection, date, category, createdAt, approvalStatus, rejectionReason, rejectionCleared, proofImages, approvalUserId)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `);
         for (const t of transactions) {
+          // Keep server decisions authoritative when a device submits stale cached state.
+          const savedDecision = db.prepare('SELECT approvalStatus, rejectionReason, rejectionCleared, approvalUserId FROM transactions WHERE id = ?').get(t.id);
           let creatorUserId = t.creatorUserId || (currentUser ? currentUser.id : null);
           let creditorUserId = t.creditorUserId;
           let debtorUserId = t.debtorUserId;
@@ -764,7 +781,12 @@ const server = http.createServer(async (req, res) => {
             t.settleDirection || '',
             t.date || '',
             t.category || 'general',
-            t.createdAt || Date.now()
+            t.createdAt || Date.now(),
+            savedDecision?.approvalStatus || t.approvalStatus || 'accepted',
+            savedDecision?.rejectionReason ?? t.rejectionReason ?? null,
+            savedDecision?.rejectionCleared ?? (t.rejectionCleared ? 1 : 0),
+            JSON.stringify(t.proofImages || []),
+            savedDecision?.approvalUserId || t.approvalUserId || (t.approvalStatus === 'pending' ? friendUserId : null)
           );
         }
 
@@ -800,6 +822,77 @@ const server = http.createServer(async (req, res) => {
       }
     });
     return;
+  }
+
+  if (urlPath === '/api/transactions/respond' && req.method === 'POST') {
+    let body = '';
+    req.on('data', chunk => body += chunk);
+    req.on('end', () => {
+      try {
+        const currentUser = getSessionUser(req);
+        if (!currentUser) return sendJson(res, 401, { error: 'Sign in required' });
+        const { transactionId, decision, reason = '' } = JSON.parse(body || '{}');
+        if (!['accepted', 'rejected'].includes(decision)) return sendJson(res, 400, { error: 'Invalid decision' });
+        if (decision === 'rejected' && !String(reason).trim()) return sendJson(res, 400, { error: 'A rejection reason is required' });
+        const tx = db.prepare('SELECT * FROM transactions WHERE id = ?').get(transactionId);
+        const isOtherParty = tx && (tx.approvalUserId ? tx.approvalUserId === currentUser.id : (currentUser.id !== tx.creatorUserId && (currentUser.id === tx.debtorUserId || currentUser.id === tx.creditorUserId)));
+        if (!isOtherParty || tx.approvalStatus !== 'pending') return sendJson(res, 404, { error: 'Pending transaction not found' });
+        db.prepare('UPDATE transactions SET approvalStatus = ?, rejectionReason = ? WHERE id = ?').run(decision, decision === 'rejected' ? String(reason).trim() : null, transactionId);
+        return sendJson(res, 200, { success: true, approvalStatus: decision });
+      } catch (err) {
+        console.error('Error responding to pending assignment:', err);
+        return sendJson(res, 500, { error: 'Could not update assignment' });
+      }
+    });
+    return;
+  }
+
+  if (urlPath === '/api/transactions/clear-rejection' && req.method === 'POST') {
+    let body = '';
+    req.on('data', chunk => body += chunk);
+    req.on('end', () => {
+      try {
+        const currentUser = getSessionUser(req);
+        if (!currentUser) return sendJson(res, 401, { error: 'Sign in required' });
+        const { transactionId } = JSON.parse(body || '{}');
+        const tx = db.prepare('SELECT creatorUserId, approvalStatus FROM transactions WHERE id = ?').get(transactionId);
+        if (!tx || tx.creatorUserId !== currentUser.id || tx.approvalStatus !== 'rejected') return sendJson(res, 404, { error: 'Rejected assignment not found' });
+        db.prepare('UPDATE transactions SET rejectionCleared = 1 WHERE id = ?').run(transactionId);
+        return sendJson(res, 200, { success: true });
+      } catch (err) {
+        console.error('Error clearing rejection message:', err);
+        return sendJson(res, 500, { error: 'Could not clear rejection message' });
+      }
+    });
+    return;
+  }
+
+  if (urlPath === '/api/transactions/delete' && req.method === 'POST') {
+    let body = '';
+    req.on('data', chunk => body += chunk);
+    req.on('end', () => {
+      try {
+        const user = getSessionUser(req);
+        if (!user) return sendJson(res, 401, { error: 'Sign in required' });
+        const { transactionId } = JSON.parse(body || '{}');
+        const result = db.prepare('DELETE FROM transactions WHERE id = ? AND (creatorUserId = ? OR creditorUserId = ? OR debtorUserId = ?)').run(transactionId, user.id, user.id, user.id);
+        if (!result.changes) return sendJson(res, 404, { error: 'Transaction not found' });
+        return sendJson(res, 200, { success: true });
+      } catch (err) { return sendJson(res, 500, { error: 'Could not delete transaction' }); }
+    });
+    return;
+  }
+
+  if (urlPath === '/api/transactions/delete-all' && req.method === 'POST') {
+    const currentUser = getSessionUser(req);
+    if (!currentUser) return sendJson(res, 401, { error: 'Sign in required' });
+    try {
+      const result = db.prepare('DELETE FROM transactions WHERE creatorUserId = ? OR creditorUserId = ? OR debtorUserId = ?').run(currentUser.id, currentUser.id, currentUser.id);
+      return sendJson(res, 200, { success: true, deleted: result.changes });
+    } catch (err) {
+      console.error('Error deleting transaction history:', err);
+      return sendJson(res, 500, { error: 'Could not delete transaction history' });
+    }
   }
 
   // 4. Serve static files

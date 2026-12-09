@@ -168,6 +168,7 @@ function getFriendBalance(friendId) {
   let balance = 0;
   for (const tx of state.transactions) {
     if (tx.friendId !== friendId) continue;
+    if (tx.approvalStatus === 'pending' || tx.approvalStatus === 'rejected') continue;
 
     // Side 1: Friend owes Me
     if (tx.type === 'friend_owes_me' || tx.type === 'owe' || tx.type === 'i_gave_friend') {
@@ -233,7 +234,8 @@ function getOverdueCount() {
 
 // ──────────────── Badges & Notifications ────────────────
 function updateNotifBadges() {
-  const unreadCount = (state.notifications || []).filter(n => !n.read).length;
+  const isForCurrentUser = n => auth.currentUser ? n.recipientUserId === auth.currentUser.id : !n.recipientUserId;
+  const unreadCount = (state.notifications || []).filter(n => !n.read && isForCurrentUser(n)).length;
   const navBadge = document.getElementById('navNotifBadge');
   const iconBadge = document.getElementById('iconNotifBadge');
   if (navBadge) {
@@ -243,6 +245,15 @@ function updateNotifBadges() {
   if (iconBadge) {
     iconBadge.style.display = unreadCount > 0 ? 'inline-block' : 'none';
     iconBadge.textContent = unreadCount;
+  }
+  const pendingBadge = document.getElementById('navPendingBadge');
+  const pendingCount = (state.transactions || []).filter(tx =>
+    tx.approvalStatus === 'pending' ||
+    (tx.approvalStatus === 'rejected' && !tx.rejectionCleared && tx.creatorUserId === auth.currentUser?.id)
+  ).length;
+  if (pendingBadge) {
+    pendingBadge.style.display = pendingCount ? 'inline-block' : 'none';
+    pendingBadge.textContent = pendingCount;
   }
 }
 
@@ -302,7 +313,7 @@ function renderUserProfile() {
     const initials = name.slice(0, 2).toUpperCase();
     if (avatar) avatar.textContent = initials;
     if (nameDisplay) nameDisplay.textContent = name;
-    if (roleDisplay) roleDisplay.textContent = auth.isGuest ? 'Offline Guest' : '@' + auth.currentUser.username;
+    if (roleDisplay) roleDisplay.textContent = auth.isGuest ? 'Offline Guest' : 'Active User';
     card.style.display = 'flex';
   } else {
     card.style.display = 'none';
@@ -316,7 +327,7 @@ async function showApp() {
   if (appLayout) appLayout.style.display = 'flex';
   renderUserProfile();
   await load();
-  navigate(auth.currentUser?.mustChangeCredentials ? 'change-credentials' : (currentPage || 'dashboard'));
+  navigate(auth.currentUser?.mustChangeCredentials ? 'change-credentials' : (hasPendingForCurrentUser() ? 'pending' : 'dashboard'));
 }
 
 function showAuth() {
@@ -851,6 +862,9 @@ function renderInvitePage() {
 
 // ──────────────── Render router ────────────────
 function navigate(page) {
+  if (page !== 'pending' && page !== 'change-credentials' && hasPendingForCurrentUser()) {
+    page = 'pending';
+  }
   currentPage = page;
   document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.page === page));
   document.querySelectorAll('.bottom-nav-item[data-page]').forEach(b => b.classList.toggle('active', b.dataset.page === page));
@@ -860,6 +874,7 @@ function navigate(page) {
     'change-credentials': 'Change Login Details',
     account: 'Account Details',
     users: 'Registered Users',
+    pending: 'Pending Assignments',
     friends: 'Registered Friends',
     invite: 'Invite Friends',
     transactions: 'Transactions',
@@ -888,6 +903,7 @@ function renderPage(page) {
     case 'change-credentials': return renderChangeCredentialsPage();
     case 'account': return renderAccountPage();
     case 'users': return renderRegisteredUsers();
+    case 'pending': return renderPendingPage();
     case 'friends': return renderFriends();
     case 'invite': return renderInvitePage();
     case 'transactions': return renderTransactions();
@@ -1206,31 +1222,6 @@ function renderDashboard() {
     </div>
   </div>
 
-  <!-- Settled Friends Section -->
-  ${settledFriends.length ? `
-    <div class="settled-section-card">
-      <div class="settled-section-header">
-        <div style="font-weight:800;font-size:0.95rem">🤝 Settled Friends (Balance: LKR 0.00)</div>
-        <button class="btn-primary btn-sm" onclick="openAddFriend()">+ Add Friend</button>
-      </div>
-      <div class="settled-grid">
-        ${settledFriends.map(f => `
-          <div class="settled-friend-item">
-            <div style="display:flex;align-items:center;gap:10px">
-              <div class="avatar" style="background:${f.color};width:34px;height:34px;font-size:0.85rem">${initials(f.name)}</div>
-              <div>
-                <div style="font-weight:700;font-size:0.88rem">${esc(f.name)}</div>
-                <div style="font-size:0.75rem;color:var(--text2)">Settled ✓</div>
-              </div>
-            </div>
-            <div style="display:flex;gap:4px">
-              <button class="btn-receive btn-sm" onclick="openAddTransaction('${f.id}', 'friend_owes_me')">🟢 Owes</button>
-            </div>
-          </div>
-        `).join('')}
-      </div>
-    </div>
-  ` : ''}
 
   <!-- Recent Activity -->
   <div class="card" style="margin-top:10px">
@@ -1352,15 +1343,6 @@ function renderFriends() {
       </div>
     </div>
 
-    <!-- Settled Friends Section -->
-    ${settledCards ? `
-      <div class="card" style="margin-top:20px">
-        <div class="card-title">🤝 Settled Friends (${settledFriends.length}) <small style="font-size:.78rem;color:var(--text2);margin-left:auto">Balance is LKR 0.00</small></div>
-        <div class="friends-grid" style="grid-template-columns:repeat(auto-fill, minmax(240px, 1fr));gap:14px;margin-top:14px">
-          ${settledCards}
-        </div>
-      </div>
-    ` : ''}
   `}
   `;
 }
@@ -1446,9 +1428,78 @@ function renderAnalytics() {
 }
 
 // ──────────────── Notifications Page ────────────────
+function hasPendingForCurrentUser() {
+  return (state.transactions || []).some(tx =>
+    (tx.approvalStatus === 'pending' && (tx.approvalUserId ? tx.approvalUserId === auth.currentUser?.id : tx.creatorUserId !== auth.currentUser?.id)) ||
+    (tx.approvalStatus === 'rejected' && !tx.rejectionCleared && tx.creatorUserId === auth.currentUser?.id)
+  );
+}
+
+function navigateAfterPendingUpdate() {
+  navigate(hasPendingForCurrentUser() ? 'pending' : 'dashboard');
+}
+
+function renderPendingPage() {
+  // The API maps each shared debt to the signed-in user's point of view.
+  // Pending assignments therefore appear as "I owe friend" for the recipient.
+  const items = (state.transactions || []).filter(tx =>
+    tx.approvalStatus === 'pending' ||
+    (tx.approvalStatus === 'rejected' && !tx.rejectionCleared && tx.creatorUserId === auth.currentUser?.id)
+  );
+  if (!items.length) {
+    return `<div class="section-heading"><div><h2>⏳ Pending Assignments</h2><p>Money assignments waiting for review.</p></div></div><div class="empty"><div class="empty-icon">⏳</div><p>No pending assignments.</p></div>`;
+  }
+  const rows = items.map(tx => {
+    const friend = friendById(tx.friendId);
+    const rejected = tx.approvalStatus === 'rejected';
+    const awaitingMe = tx.approvalStatus === 'pending' && (tx.approvalUserId ? tx.approvalUserId === auth.currentUser?.id : tx.creatorUserId !== auth.currentUser?.id);
+    const controls = rejected
+      ? `<div class="pending-rejection"><strong>Rejected</strong><p>${esc(tx.rejectionReason || 'No reason provided')}</p><button class="btn-secondary btn-sm" onclick="clearRejection('${tx.id}')">Clear message</button></div>`
+      : awaitingMe ? `<div class="pending-actions"><button class="btn-primary btn-sm" onclick="respondPending('${tx.id}','accepted')">Accept</button><button class="btn-danger btn-sm" onclick="showRejectReason('${tx.id}')">Reject</button></div><div class="pending-reject-form" id="rejectForm-${tx.id}" style="display:none"><label for="rejectReason-${tx.id}">Reason for rejection (required)</label><textarea id="rejectReason-${tx.id}" rows="2" maxlength="300" placeholder="Explain why you are rejecting this assignment"></textarea><button class="btn-danger btn-sm" onclick="submitPendingRejection('${tx.id}')">Submit rejection</button></div>`
+      : `<p class="pending-waiting-note">Waiting for the other user to accept or reject.</p>`;
+    const photos = (Array.isArray(tx.proofImages) ? tx.proofImages : []).filter(src => typeof src === 'string' && src.startsWith('data:image/'));
+    const photoPreview = photos.length ? `<div class="proof-preview">${photos.map((src, i) => `<a class="proof-thumb" href="${src}" target="_blank" rel="noopener"><img src="${src}" alt="Proof photo ${i + 1}"><span>View photo ${i + 1}</span></a>`).join('')}</div>` : '';
+    return `<article class="pending-assignment ${rejected ? 'is-rejected' : ''}"><div class="pending-assignment-top"><strong>${esc(friend?.name || 'Friend')}</strong><span class="pending-status ${rejected ? 'rejected' : ''}">${rejected ? 'Rejected' : awaitingMe ? 'Awaiting your review' : 'Waiting for approval'}</span></div><div class="pending-assignment-amount">LKR ${fmt(tx.amount)}</div><p class="pending-assignment-reason">${esc(tx.desc || 'Money assigned')}</p><small>${tx.date ? new Date(tx.date).toLocaleDateString('en-LK') : ''}</small>${photoPreview}${controls}</article>`;
+  }).join('');
+  return `<div class="section-heading"><div><h2>⏳ Pending Transactions</h2><p>Review requests addressed to you or track requests awaiting the other user.</p></div></div><div class="pending-assignment-list">${rows}</div>`;
+}
+
+async function clearRejection(transactionId) {
+  try {
+    const res = await fetch('/api/transactions/clear-rejection', { method:'POST', headers:{'Content-Type':'application/json', ...(auth.token ? {Authorization:'Bearer '+auth.token} : {})}, body:JSON.stringify({transactionId}) });
+    const data = await res.json(); if (!res.ok) throw new Error(data.error || 'Could not clear message');
+    await load(); navigateAfterPendingUpdate();
+  } catch (err) { toast(err.message, 'error'); }
+}
+
+async function respondPending(transactionId, decision) {
+  try {
+    const res = await fetch('/api/transactions/respond', { method:'POST', headers:{'Content-Type':'application/json', ...(auth.token ? {Authorization:'Bearer '+auth.token} : {})}, body:JSON.stringify({transactionId, decision}) });
+    const data = await res.json(); if (!res.ok) throw new Error(data.error || 'Could not update assignment');
+    await load(); navigateAfterPendingUpdate(); toast(decision === 'accepted' ? 'Assignment accepted and added to your dashboard.' : 'Assignment rejected.', 'success');
+  } catch (err) { toast(err.message, 'error'); }
+}
+
+function showRejectReason(transactionId) {
+  const form = document.getElementById(`rejectForm-${transactionId}`);
+  if (form) { form.style.display = 'grid'; document.getElementById(`rejectReason-${transactionId}`)?.focus(); }
+}
+
+async function submitPendingRejection(transactionId) {
+  const reason = document.getElementById(`rejectReason-${transactionId}`)?.value.trim();
+  if (!reason) { toast('Enter a reason before submitting the rejection.', 'error'); return; }
+  try {
+    const res = await fetch('/api/transactions/respond', { method:'POST', headers:{'Content-Type':'application/json', ...(auth.token ? {Authorization:'Bearer '+auth.token} : {})}, body:JSON.stringify({transactionId, decision:'rejected', reason}) });
+    const data = await res.json(); if (!res.ok) throw new Error(data.error || 'Could not reject assignment');
+    await load(); navigateAfterPendingUpdate(); toast('Assignment rejected.', 'success');
+  } catch (err) { toast(err.message, 'error'); }
+}
+
+// ──────────────── Notifications Page ────────────────
 function renderNotifications() {
-  const notifs = [...(state.notifications || [])].reverse();
-  state.notifications.forEach(n => n.read = true);
+  const visibleNotifs = (state.notifications || []).filter(n => auth.currentUser ? n.recipientUserId === auth.currentUser.id : !n.recipientUserId);
+  const notifs = [...visibleNotifs].reverse();
+  visibleNotifs.forEach(n => n.read = true);
   save();
 
   if (!notifs.length) {
@@ -1474,6 +1525,7 @@ function renderNotifications() {
       <div class="notif-actions">
         <a href="${smsUrl}" class="btn-sms btn-sm">💬 SMS</a>
         <button class="btn-secondary btn-sm" onclick="copyText('${escapeForJs(n.message)}')">📋 Copy</button>
+        <button class="btn-danger btn-sm" onclick="deleteNotification('${n.id}')">Delete</button>
       </div>
     </div>`;
   }).join('');
@@ -1486,10 +1538,18 @@ function renderNotifications() {
   <div class="notif-list">${rows}</div>`;
 }
 
-function clearAllNotifications() {
+async function deleteNotification(notificationId) {
+  state.notifications = (state.notifications || []).filter(n => n.id !== notificationId);
+  const saved = await save();
+  if (!saved) return toast('Could not delete notification. Check your connection.', 'error');
+  navigate('notifications');
+}
+
+async function clearAllNotifications() {
   if (!confirm('Clear all notifications?')) return;
-  state.notifications = [];
-  save();
+  state.notifications = (state.notifications || []).filter(n => auth.currentUser && n.recipientUserId !== auth.currentUser.id);
+  const saved = await save();
+  if (!saved) return toast('Could not clear notifications. Check your connection.', 'error');
   navigate('notifications');
   toast('Notifications cleared', 'default');
 }
@@ -1535,7 +1595,7 @@ function renderTransactions() {
 // ──────────────── History Page ────────────────
 function renderHistory() {
   if (!state.transactions.length)
-    return `<div class="empty"><div class="empty-icon">📋</div><p>No transaction history yet.</p></div>`;
+    return `<div class="section-heading"><div><h2>📋 History</h2></div><button class="btn-danger btn-sm" onclick="deleteAllHistory()">Delete All</button></div><div class="empty"><div class="empty-icon">📋</div><p>No transaction history yet.</p></div>`;
 
   const groups = {};
   [...state.transactions].reverse().forEach(tx => {
@@ -1544,12 +1604,22 @@ function renderHistory() {
     groups[d].push(tx);
   });
 
-  return Object.entries(groups).map(([date, txs]) =>
+  return `<div class="section-heading"><div><h2>📋 History</h2><p>${state.transactions.length} transaction records</p></div><button class="btn-danger btn-sm" onclick="deleteAllHistory()">Delete All</button></div>` + Object.entries(groups).map(([date, txs]) =>
     `<div class="history-group">
       <div class="history-date">${date}</div>
       <div class="tx-list">${txs.map(tx => txRow(tx, true)).join('')}</div>
     </div>`
   ).join('');
+}
+
+async function deleteAllHistory() {
+  if (!state.transactions.length || !confirm('Delete all transaction history and balances for your account? This cannot be undone.')) return;
+  try {
+    const res = await fetch('/api/transactions/delete-all', { method:'POST', headers:{'Content-Type':'application/json', ...(auth.token ? {Authorization:'Bearer '+auth.token} : {})} });
+    const data = await res.json(); if (!res.ok) throw new Error(data.error || 'Could not delete history');
+    state.transactions = [];
+    await load(); navigate('history'); toast('Transaction history deleted.', 'success');
+  } catch (err) { toast(err.message, 'error'); }
 }
 
 // ──────────────── Settle Page ────────────────
@@ -1584,18 +1654,6 @@ function renderSettle() {
   }).join('');
 
   return `
-  <div class="stats-grid" style="margin-bottom:24px">
-    <div class="stat-card green">
-      <div class="stat-icon">💚</div>
-      <div class="stat-value">LKR ${fmt(getTotalFriendsOweMe())}</div>
-      <div class="stat-label">Friends Owe Me</div>
-    </div>
-    <div class="stat-card red">
-      <div class="stat-icon">❤️</div>
-      <div class="stat-value">LKR ${fmt(getTotalIOweFriends())}</div>
-      <div class="stat-label">I Owe Friends</div>
-    </div>
-  </div>
   <div class="card">
     <div class="card-title">🤝 Outstanding Balances to Settle</div>
     <div class="settle-cards">${cards}</div>
@@ -2073,50 +2131,63 @@ async function saveTx() {
   const category = document.getElementById('txCategory').value;
   const paymentMethod = document.getElementById('txPaymentMethod').value;
   const shouldSendNotif = false;
+  const proofFiles = [...(document.getElementById('txProofImages')?.files || [])];
+  if (proofFiles.length > 3) { toast('Choose up to 3 proof photos.', 'error'); return; }
+  const proofImages = await Promise.all(proofFiles.map(file => new Promise(resolve => {
+    const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.onerror = () => resolve(null); reader.readAsDataURL(file);
+  })));
 
   if (!Number.isInteger(amount) || amount < 1) {
     toast('Please enter a whole LKR amount (e.g. 500)', 'error');
     return;
   }
+  if (!desc) {
+    toast('Please enter a reason for this transaction.', 'error');
+    document.getElementById('txDesc')?.focus();
+    return;
+  }
 
-  const selectedValues = [...document.getElementById('directFriendSelect').selectedOptions].map(o => o.value);
-  if (!selectedValues.length) { toast('Please select at least one registered user', 'error'); return; }
+  const directSelect = document.getElementById('directFriendSelect');
+  const selectedValues = [...document.querySelectorAll('#friendCheckboxList input[type="checkbox"]:checked')]
+    .map(box => directSelect?.options[Number(box.dataset.optionIndex)]?.value)
+    .filter(Boolean);
+  if (!selectedValues.length) return;
   const friends = [];
   for (const selectedVal of selectedValues) {
     let friend = friendById(selectedVal);
     if (!friend && selectedVal.startsWith('user:')) {
-    const username = selectedVal.slice(5);
-    try {
-      const res = await fetch('/api/friends/add-registered', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(auth.token ? { 'Authorization': 'Bearer ' + auth.token } : {})
-        },
-        body: JSON.stringify({ username, color: COLORS[state.friends.length % COLORS.length] })
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Could not select user');
-      friend = { ...data.friend, isRegistered: true };
-      if (!state.friends.some(f => f.id === friend.id)) {
-        state.friends.push(friend);
+      const username = selectedVal.slice(5);
+      try {
+        const res = await fetch('/api/friends/add-registered', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(auth.token ? { 'Authorization': 'Bearer ' + auth.token } : {})
+          },
+          body: JSON.stringify({ username, color: COLORS[state.friends.length % COLORS.length] })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Could not select user');
+        friend = { ...data.friend, isRegistered: true };
+        if (!state.friends.some(f => f.id === friend.id)) {
+          state.friends.push(friend);
+        }
+      } catch (err) {
+        toast(err.message || 'Failed to connect user', 'error');
+        return;
       }
-    } catch (err) {
-      toast(err.message || 'Failed to connect user', 'error');
-      return;
     }
-    if (!friend) continue;
-    friends.push(friend);
+    if (friend) friends.push(friend);
   }
-  }
-  if (!friends.length) { toast('Please select registered users', 'error'); return; }
+  if (!friends.length) return;
   for (const friend of friends) {
     const friendDesc = desc || `${friend.name} owes me money`;
     if (friend.pin) {
       const ok = await requirePermission(friend.id, `Confirming LKR ${fmt(amount)} for "${friendDesc}" with ${friend.name}`);
       if (!ok) return;
     }
-    state.transactions.push({ id: uid(), type: currentSide, desc: friendDesc, amount, friendId: friend.id, dueDate, paymentMethod, date, category, createdAt: Date.now() });
+    state.transactions.push({ id: uid(), creatorUserId: auth.currentUser?.id || null, approvalUserId: friend.registeredUserId || null, type: currentSide, desc: friendDesc, amount, friendId: friend.id, dueDate, paymentMethod, date, category, proofImages: proofImages.filter(Boolean), approvalStatus: friend.registeredUserId ? 'pending' : 'accepted', createdAt: Date.now() });
+    createAndSendNotification(friend, currentSide, amount, friendDesc, getFriendBalance(friend.id));
   }
 
   const saved = await save();
@@ -2176,9 +2247,7 @@ function createAndSendNotification(friend, type, amount, desc, balanceAfter, due
   };
 
   state.notifications = state.notifications || [];
-  // Registered recipients receive the notification from the server. Keep local
-  // notifications only for offline/unregistered contacts.
-  if (!friend.registeredUserId) state.notifications.push(notifObj);
+  state.notifications.push(notifObj);
 
   triggerBrowserNotification(`FriendsPay: ${friend.name}`, `${actionText} for ${desc}. ${balText}`);
 
@@ -2227,10 +2296,14 @@ function openNotifyFriendModal(friendId) {
   showNotificationSentModal(f, notif);
 }
 
-function deleteTx(id) {
+async function deleteTx(id) {
   if (!confirm('Delete this record?')) return;
+  try {
+    const res = await fetch('/api/transactions/delete', { method:'POST', headers:{'Content-Type':'application/json', ...(auth.token ? {Authorization:'Bearer '+auth.token} : {})}, body:JSON.stringify({transactionId:id}) });
+    const data = await res.json(); if (!res.ok) throw new Error(data.error || 'Could not delete record');
+  } catch (err) { toast(err.message, 'error'); return; }
   state.transactions = state.transactions.filter(t => t.id !== id);
-  save(); toast('Record deleted', 'default'); navigate(currentPage);
+  await save(); toast('Record deleted', 'default'); navigate(currentPage);
 }
 
 // ──────────────── Settle (Full & Partial Settle Support) ────────────────
@@ -2280,13 +2353,11 @@ function openSettle(id) {
   openModal('settleModal');
 }
 
-function doSettle() {
+async function doSettle() {
   const f = friendById(settleFriendId);
   const b = getFriendBalance(settleFriendId);
   const totalAmt = Math.abs(b);
   const method = document.getElementById('settleMethod').value;
-  const shouldSms = document.getElementById('settleSmsCheck').checked;
-
   let settleAmt = totalAmt;
   if (settleMode === 'partial') {
     settleAmt = parseFloat(document.getElementById('settleCustomAmount').value);
@@ -2303,8 +2374,10 @@ function doSettle() {
   const isFriendOwes = b > 0;
   const settleDirection = isFriendOwes ? 'friend_paid' : 'i_paid';
 
-  state.transactions.push({
+  const settlementTx = {
     id: uid(),
+    creatorUserId: auth.currentUser?.id || null,
+    approvalUserId: f.registeredUserId || null,
     type: 'payment',
     desc: `${settleMode === 'partial' ? 'Partial payment' : 'Full settlement'} with ${f.name} via ${method}`,
     amount: settleAmt,
@@ -2313,23 +2386,28 @@ function doSettle() {
     paymentMethod: method,
     date: new Date().toISOString().slice(0, 10),
     category: 'general',
+    approvalStatus: f.registeredUserId ? 'pending' : 'accepted',
     createdAt: Date.now(),
-  });
+  };
+  state.transactions.push(settlementTx);
 
   const remainingAfter = getFriendBalance(f.id);
 
-  let notif = null;
-  if (shouldSms) {
-    notif = createAndSendNotification(
-      f, 'payment', settleAmt,
-      `Payment via ${method}. Remaining balance: LKR ${fmt(Math.abs(remainingAfter))}`,
-      remainingAfter
-    );
-  }
+  const requestMessage = f.registeredUserId
+    ? `Settlement request: LKR ${fmt(settleAmt)} via ${method}. Please review and accept or reject it in Pending.`
+    : `Payment via ${method}. Remaining balance: LKR ${fmt(Math.abs(remainingAfter))}`;
+  createAndSendNotification(f, 'payment', settleAmt, requestMessage, remainingAfter);
 
-  save();
+  const saved = await save();
+  if (!saved) {
+    state.transactions = state.transactions.filter(tx => tx.id !== settlementTx.id);
+    state.notifications = (state.notifications || []).filter(n => n.desc !== requestMessage);
+    save();
+    toast('Could not send the settlement request. Please try again.', 'error');
+    return;
+  }
   closeModal('settleModal');
-  toast(`LKR ${fmt(settleAmt)} payment recorded for ${f.name}! ✓`, 'success');
+  toast(f.registeredUserId ? `Settlement request sent to ${f.name} for approval.` : `LKR ${fmt(settleAmt)} settlement recorded for ${f.name}.`, 'success');
   navigate(currentPage);
 }
 
@@ -2519,6 +2597,12 @@ function bindGlobal() {
 
   // Save Transaction
   document.getElementById('saveTxBtn')?.addEventListener('click', saveTx);
+  document.getElementById('txProofImages')?.addEventListener('change', e => {
+    const files = [...e.target.files];
+    if (files.length > 3) { e.target.value = ''; document.getElementById('txProofPreview').innerHTML = ''; toast('Choose up to 3 proof photos.', 'error'); return; }
+    const preview = document.getElementById('txProofPreview');
+    preview.innerHTML = files.map(file => `<div class="proof-thumb"><img src="${URL.createObjectURL(file)}" alt="Proof preview"><span>${esc(file.name)}</span></div>`).join('');
+  });
 
   // Settle Full vs Partial tabs
   document.getElementById('settleFullBtn')?.addEventListener('click', () => setSettleMode('full'));

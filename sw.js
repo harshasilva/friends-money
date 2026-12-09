@@ -1,4 +1,4 @@
-const CACHE_NAME = 'friendspay-v6-recipient-notifications';
+const CACHE_NAME = 'friendspay-v20-responsive-audit';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
