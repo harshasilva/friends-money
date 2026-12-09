@@ -330,32 +330,16 @@
       <button class="modal-close" data-modal="txModal">✕</button>
     </div>
     <div class="modal-body">
-      <!-- Both Sides: Friend Owes Me vs I Owe Friend -->
-      <label>Who owes whom? <span class="req">*</span></label>
-      <div class="owe-side-tabs" id="oweSideTabs">
-        <button type="button" class="side-tab-btn active" data-side="friend_owes_me" id="sideFriendOwes">
-          <span class="side-icon">🟢</span>
-          <div>
-            <strong>Friend Owes Me</strong>
-            <small>Friend has to pay me back</small>
-          </div>
-        </button>
-        <button type="button" class="side-tab-btn" data-side="i_owe_friend" id="sideIOweFriend">
-          <span class="side-icon">🔴</span>
-          <div>
-            <strong>I Owe Friend</strong>
-            <small>I have to pay friend back</small>
-          </div>
-        </button>
-      </div>
-
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
         <label style="margin-bottom:0">Select Registered User <span class="req">*</span></label>
       </div>
-      <select id="directFriendSelect"></select>
+      <select id="directFriendSelect" multiple aria-label="Selected friends" style="display:none"></select>
+      <button type="button" class="friend-picker-toggle" id="friendPickerToggle" aria-expanded="true">Select Friends <span>⌄</span></button>
+      <div id="friendCheckboxList" class="friend-checkbox-list"></div>
+      <small class="field-help">Tick one or more friends to assign the same amount.</small>
 
       <label>Amount (LKR) <span class="req">*</span></label>
-      <input type="number" id="txAmount" placeholder="e.g. 500.00" min="0.01" step="0.01" style="font-size:1.2rem;font-weight:700" />
+      <input type="number" id="txAmount" placeholder="e.g. 500" min="1" step="1" inputmode="numeric" style="font-size:1.2rem;font-weight:700" />
 
       <label>Reason / For What? <span class="req">*</span></label>
       <input type="text" id="txDesc" placeholder="e.g. Lunch, Tea, Transport, Borrowed money" maxlength="80" />
@@ -366,8 +350,6 @@
           <input type="date" id="txDate" />
         </div>
         <div>
-          <label>Due Date (Pay By - optional)</label>
-          <input type="date" id="txDueDate" />
         </div>
       </div>
 
@@ -391,22 +373,13 @@
         <option value="other">Other</option>
       </select>
 
-      <!-- Instant Notification Checkbox -->
-      <div class="notif-toggle-card">
-        <label class="checkbox-label">
-          <input type="checkbox" id="sendNotifCheck" checked />
-          <span>🔔 <strong>Send SMS Text Notification to Friend</strong></span>
-        </label>
-        <div class="notif-hint">Creates in-app notification and sends normal SMS text message to your friend.</div>
-      </div>
-
       <div class="permission-note" id="permissionNote" style="display:none">
         ⚠️ Protected balance: this friend has set a PIN.
       </div>
     </div>
     <div class="modal-footer">
       <button class="btn-secondary" data-modal="txModal">Cancel</button>
-      <button class="btn-primary" id="saveTxBtn">Save & Send SMS 🚀</button>
+      <button class="btn-primary" id="saveTxBtn">Save Transaction</button>
     </div>
   </div>
 

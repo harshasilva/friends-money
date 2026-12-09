@@ -946,6 +946,13 @@ html, body { max-width: 100%; overflow-x: hidden; }
   line-height: 1.75;
 }
 .success-box small { color: var(--text2); }
+.friend-checkbox-list { display:grid; gap:4px; margin:4px 0; max-height:150px; overflow:auto; }
+.friend-picker-toggle { width:100%; display:flex; justify-content:space-between; align-items:center; padding:9px 12px; margin-top:5px; border:1px solid var(--border); border-radius:10px; background:var(--bg3); color:var(--text); font-weight:700; }
+.friend-picker-toggle:hover { border-color:var(--accent); background:var(--accent-soft); }
+.friend-checkbox-item { display:flex; align-items:center; gap:8px; padding:7px 10px; border:1px solid var(--border); border-radius:9px; background:var(--bg3); color:var(--text); cursor:pointer; transition:all var(--transition); }
+.friend-checkbox-item:hover { border-color:var(--accent); background:var(--accent-soft); }
+.friend-checkbox-item input { width:18px; height:18px; accent-color:var(--accent); flex:0 0 auto; }
+.friend-checkbox-item:has(input:checked) { border-color:var(--accent); background:var(--accent-soft); box-shadow:0 0 0 2px var(--accent-soft); }
 
 @media (max-width: 620px) {
   .auth-panel-inner .auth-form { grid-template-columns: 1fr; gap: 0; }

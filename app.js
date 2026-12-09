@@ -106,23 +106,28 @@ function save() {
 
   // If connected or on http, save directly to SQLite database file
   if (window.location.protocol.startsWith('http')) {
-    fetch('/api/save', {
+    return fetch('/api/save', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         ...(auth.token ? { 'Authorization': 'Bearer ' + auth.token } : {})
       },
       body: JSON.stringify(state)
-    }).then(res => {
+    }).then(async res => {
       if (res.ok) {
         isDatabaseConnected = true;
         updateDatabaseBadge(true);
+        return true;
       }
+      const error = await res.json().catch(() => ({}));
+      throw new Error(error.error || 'Could not save this transaction.');
     }).catch(() => {
       isDatabaseConnected = false;
       updateDatabaseBadge(false);
+      return false;
     });
   }
+  return Promise.resolve(true);
 }
 
 // ──────────────── Toast ────────────────
@@ -203,6 +208,17 @@ function getTotalIOweFriends() {
     const b = getFriendBalance(f.id);
     return sum + (b < -0.01 ? Math.abs(b) : 0);
   }, 0);
+}
+
+function getUniqueRegisteredFriends() {
+  const seen = new Set();
+  return (state.friends || []).filter(f => {
+    if (!f || !f.isRegistered || !f.registeredUserId) return false;
+    if (auth.currentUser && f.registeredUserId === auth.currentUser.id) return false;
+    if (seen.has(f.registeredUserId)) return false;
+    seen.add(f.registeredUserId);
+    return true;
+  });
 }
 
 function isTxOverdue(tx) {
@@ -1051,9 +1067,6 @@ async function loadRegisteredUsersList(query = '') {
             <button class="btn-receive" onclick="assignMoneyToRegisteredUser('${esc(u.username)}', 'friend_owes_me')">
               🟢 Owes Me
             </button>
-            <button class="btn-give" onclick="assignMoneyToRegisteredUser('${esc(u.username)}', 'i_owe_friend')">
-              🔴 I Owe
-            </button>
           </div>
           ${existingFriend && Math.abs(b) > 0.01 ? `
             <div class="friend-card-actions">
@@ -1096,7 +1109,7 @@ async function assignMoneyToRegisteredUser(username, side = 'friend_owes_me') {
     }
   }
 
-  openAddTransaction(friend.id, side);
+  await openAddTransaction(friend.id, side);
 }
 
 // ──────────────── Dashboard ────────────────
@@ -1133,9 +1146,7 @@ function renderDashboard() {
           </div>
         </div>
         <div class="side-friend-actions">
-          <button class="btn-sm ${isOweMe ? 'btn-receive' : 'btn-give'}" onclick="openAddTransaction('${f.id}', '${isOweMe ? 'friend_owes_me' : 'i_owe_friend'}')">
-            ${isOweMe ? '🟢 Add Owed' : '🔴 Add I Owe'}
-          </button>
+          ${isOweMe ? `<button class="btn-sm btn-receive" onclick="openAddTransaction('${f.id}', 'friend_owes_me')">🟢 Add Owed</button>` : ''}
           <button class="btn-primary btn-sm" onclick="openSettle('${f.id}')">🤝 Settle</button>
           <button class="btn-outline btn-sm" onclick="openLedger('${f.id}')">📋 Ledger</button>
           <button class="btn-outline btn-sm" onclick="openNotifyFriendModal('${f.id}')">💬 SMS</button>
@@ -1182,7 +1193,6 @@ function renderDashboard() {
       <div class="stat-icon">❤️</div>
       <div class="stat-value">LKR ${fmt(iOweFriends)}</div>
       <div class="stat-label">I Owe Friends</div>
-      <button class="stat-action-btn red" onclick="openAddTransaction(null, 'i_owe_friend')">+ Add Money</button>
     </div>
     <div class="stat-card purple">
       <div class="stat-icon">${net >= 0 ? '📈' : '📉'}</div>
@@ -1191,7 +1201,7 @@ function renderDashboard() {
     </div>
     <div class="stat-card">
       <div class="stat-icon">👥</div>
-      <div class="stat-value">${state.friends.length}</div>
+      <div class="stat-value">${getUniqueRegisteredFriends().length}</div>
       <div class="stat-label">Total Friends</div>
     </div>
   </div>
@@ -1215,7 +1225,6 @@ function renderDashboard() {
             </div>
             <div style="display:flex;gap:4px">
               <button class="btn-receive btn-sm" onclick="openAddTransaction('${f.id}', 'friend_owes_me')">🟢 Owes</button>
-              <button class="btn-give btn-sm" onclick="openAddTransaction('${f.id}', 'i_owe_friend')">🔴 I Owe</button>
             </div>
           </div>
         `).join('')}
@@ -1250,9 +1259,6 @@ function renderFriends() {
       <div class="friend-quick-actions" style="margin-bottom:8px">
         <button class="btn-receive" onclick="openAddTransaction('${f.id}', 'friend_owes_me')">
           🟢 Owes Me
-        </button>
-        <button class="btn-give" onclick="openAddTransaction('${f.id}', 'i_owe_friend')">
-          🔴 I Owe
         </button>
       </div>
 
@@ -1974,6 +1980,30 @@ function updateDescPlaceholder() {
   }
 }
 
+function renderFriendCheckboxes() {
+  const select = document.getElementById('directFriendSelect');
+  const list = document.getElementById('friendCheckboxList');
+  if (!select || !list) return;
+  list.innerHTML = [...select.options].map((option, index) => `
+    <label class="friend-checkbox-item">
+      <input type="checkbox" data-option-index="${index}" ${option.selected ? 'checked' : ''} />
+      <span>${option.textContent}</span>
+    </label>`).join('');
+  list.querySelectorAll('input[type="checkbox"]').forEach(box => box.addEventListener('change', () => {
+    select.options[Number(box.dataset.optionIndex)].selected = box.checked;
+  }));
+}
+
+function toggleFriendPicker() {
+  const list = document.getElementById('friendCheckboxList');
+  const button = document.getElementById('friendPickerToggle');
+  if (!list || !button) return;
+  const open = list.style.display !== 'none';
+  list.style.display = open ? 'none' : 'grid';
+  button.setAttribute('aria-expanded', String(!open));
+  button.querySelector('span').textContent = open ? '⌄' : '⌃';
+}
+
 async function openAddTransaction(preselectedFriendId = null, side = 'friend_owes_me') {
   setSideTab(side);
 
@@ -1986,7 +2016,7 @@ async function openAddTransaction(preselectedFriendId = null, side = 'friend_owe
     let tag = '';
     if (b > 0.01) tag = ` (🟢 Owes you LKR ${fmt(b)})`;
     else if (b < -0.01) tag = ` (🔴 You owe LKR ${fmt(Math.abs(b))})`;
-    return `<option value="${f.id}" ${f.id === preselectedFriendId ? 'selected' : ''}>👤 ${esc(f.name)} (@${esc(f.registeredUsername || '')})${tag}</option>`;
+    return `<option value="${f.id}" ${f.id === preselectedFriendId ? 'selected' : ''}>👤 ${esc(f.name)}${tag}</option>`;
   });
 
   // Also fetch all available registered users from server
@@ -2001,7 +2031,7 @@ async function openAddTransaction(preselectedFriendId = null, side = 'friend_owe
         const existingUsernames = new Set(state.friends.map(f => (f.registeredUsername || '').toLowerCase()));
         for (const u of users) {
           if (!existingUsernames.has((u.username || '').toLowerCase())) {
-            options.push(`<option value="user:${esc(u.username)}">👤 ${esc(u.displayName || u.username)} (@${esc(u.username)})</option>`);
+            options.push(`<option value="user:${esc(u.username)}">👤 ${esc(u.displayName || u.username)}</option>`);
           }
         }
       }
@@ -2016,38 +2046,45 @@ async function openAddTransaction(preselectedFriendId = null, side = 'friend_owe
     if (saveBtn) saveBtn.disabled = false;
     directSel.innerHTML = options.join('');
   }
+  renderFriendCheckboxes();
 
   document.getElementById('txAmount').value = '';
   document.getElementById('txDesc').value = '';
   document.getElementById('txDate').value = new Date().toISOString().slice(0, 10);
-  document.getElementById('txDueDate').value = '';
   document.getElementById('txCategory').value = 'food';
   document.getElementById('txPaymentMethod').value = 'cash';
-  document.getElementById('sendNotifCheck').checked = true;
 
   updateDescPlaceholder();
   openModal('txModal');
+  // Re-apply after opening so the selected direction is never lost by modal rendering.
+  setSideTab(side);
   setTimeout(() => document.getElementById('txAmount').focus(), 150);
 }
 
 // ──────────────── Save Money Owed & Send SMS ────────────────
 async function saveTx() {
+  // Read the visible direction button as the source of truth.
+  const selectedSideButton = document.querySelector('#oweSideTabs .side-tab-btn.active');
+  if (selectedSideButton?.dataset.side) currentSide = selectedSideButton.dataset.side;
   const amount = parseFloat(document.getElementById('txAmount').value);
   let desc = document.getElementById('txDesc').value.trim();
   const date = document.getElementById('txDate').value;
-  const dueDate = document.getElementById('txDueDate').value;
+  const dueDate = '';
   const category = document.getElementById('txCategory').value;
   const paymentMethod = document.getElementById('txPaymentMethod').value;
-  const shouldSendNotif = document.getElementById('sendNotifCheck').checked;
+  const shouldSendNotif = false;
 
-  if (!amount || amount <= 0) {
-    toast('Please enter a valid amount (e.g. 500)', 'error');
+  if (!Number.isInteger(amount) || amount < 1) {
+    toast('Please enter a whole LKR amount (e.g. 500)', 'error');
     return;
   }
 
-  const selectedVal = document.getElementById('directFriendSelect').value;
-  let friend = friendById(selectedVal);
-  if (!friend && selectedVal && selectedVal.startsWith('user:')) {
+  const selectedValues = [...document.getElementById('directFriendSelect').selectedOptions].map(o => o.value);
+  if (!selectedValues.length) { toast('Please select at least one registered user', 'error'); return; }
+  const friends = [];
+  for (const selectedVal of selectedValues) {
+    let friend = friendById(selectedVal);
+    if (!friend && selectedVal.startsWith('user:')) {
     const username = selectedVal.slice(5);
     try {
       const res = await fetch('/api/friends/add-registered', {
@@ -2068,45 +2105,27 @@ async function saveTx() {
       toast(err.message || 'Failed to connect user', 'error');
       return;
     }
+    if (!friend) continue;
+    friends.push(friend);
   }
-  if (!friend) { toast('Please select a registered user', 'error'); return; }
-
-  if (!desc) {
-    desc = currentSide === 'friend_owes_me'
-      ? `${friend.name} owes me money`
-      : `I owe ${friend.name} money`;
   }
-
-  // Permission check if PIN protected
-  if (friend.pin) {
-    const ok = await requirePermission(friend.id, `Confirming LKR ${fmt(amount)} for "${desc}" with ${friend.name}`);
-    if (!ok) return;
-  }
-
-  // Save transaction
-  state.transactions.push({
-    id: uid(),
-    type: currentSide,
-    desc,
-    amount,
-    friendId: friend.id,
-    dueDate,
-    paymentMethod,
-    date,
-    category,
-    createdAt: Date.now()
-  });
-
-  const newBalance = getFriendBalance(friend.id);
-
-  let notifObj = null;
-  if (shouldSendNotif) {
-    notifObj = createAndSendNotification(friend, currentSide, amount, desc, newBalance, dueDate);
+  if (!friends.length) { toast('Please select registered users', 'error'); return; }
+  for (const friend of friends) {
+    const friendDesc = desc || `${friend.name} owes me money`;
+    if (friend.pin) {
+      const ok = await requirePermission(friend.id, `Confirming LKR ${fmt(amount)} for "${friendDesc}" with ${friend.name}`);
+      if (!ok) return;
+    }
+    state.transactions.push({ id: uid(), type: currentSide, desc: friendDesc, amount, friendId: friend.id, dueDate, paymentMethod, date, category, createdAt: Date.now() });
   }
 
-  save();
+  const saved = await save();
+  if (!saved) {
+    toast('Could not save the debt. Please check the server connection and try again.', 'error');
+    return;
+  }
   closeModal('txModal');
-  toast(`LKR ${fmt(amount)} recorded for ${friend.name}!`, 'success');
+  toast(`LKR ${fmt(amount)} recorded for ${friends.length} friend${friends.length === 1 ? '' : 's'}!`, 'success');
   navigate(currentPage);
 }
 
@@ -2477,7 +2496,10 @@ function bindGlobal() {
   // Both sides tabs (Friend Owes Me vs I Owe Friend)
   document.getElementById('sideFriendOwes')?.addEventListener('click', () => setSideTab('friend_owes_me'));
   document.getElementById('sideIOweFriend')?.addEventListener('click', () => setSideTab('i_owe_friend'));
+  document.getElementById('sideFriendOwes')?.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') setSideTab('friend_owes_me'); });
+  document.getElementById('sideIOweFriend')?.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') setSideTab('i_owe_friend'); });
   document.getElementById('directFriendSelect')?.addEventListener('change', updateDescPlaceholder);
+  document.getElementById('friendPickerToggle')?.addEventListener('click', toggleFriendPicker);
 
   // PIN modal
   document.getElementById('savePinBtn')?.addEventListener('click', savePin);
