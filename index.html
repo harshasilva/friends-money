@@ -126,15 +126,6 @@
         <button class="sidebar-close" id="sidebarClose">✕</button>
       </div>
 
-      <!-- Logged-in User Profile Card -->
-      <div class="user-profile-card" id="userProfileCard" role="button" tabindex="0" title="Edit account details">
-        <div class="user-avatar" id="userAvatar">FP</div>
-        <div class="user-info" id="userProfileDetails" role="button" tabindex="0" title="Edit account details">
-          <span class="user-name" id="userNameDisplay">My Account</span>
-          <span class="user-status" id="userRoleDisplay">Active User</span>
-        </div>
-      </div>
-
       <nav class="sidebar-nav">
         <button class="nav-item active" data-page="dashboard">🏠 Dashboard</button>
         <button class="nav-item" data-page="pending">⏳ Pending <span class="nav-badge" id="navPendingBadge" style="display:none">0</span></button>
@@ -142,16 +133,19 @@
         <button class="nav-item" data-page="register-user">➕ Register New User</button>
         <button class="nav-item" data-page="users">👥 Registered Users</button>
         <button class="nav-item" data-page="history">📋 History</button>
-        <button class="nav-item" data-page="notifications">
-          🔔 Notifications <span class="nav-badge" id="navNotifBadge" style="display:none">0</span>
-        </button>
         <button class="nav-item" data-page="backup">💾 Backup & Export</button>
         <button class="nav-item nav-logout" id="sidebarLogoutNav">🚪 Sign Out</button>
       </nav>
 
       <div class="sidebar-footer">
         <button class="btn-install-app" id="sidebarInstallBtn" style="display:none;">📲 Install Mobile App</button>
-        <div id="dbStatusBadge" class="db-badge">📁 SQLite: friends_money.db</div>
+        <div class="user-profile-card" id="userProfileCard" role="button" tabindex="0" title="Edit account details">
+          <div class="user-avatar" id="userAvatar">FP</div>
+          <div class="user-info" id="userProfileDetails">
+            <span class="user-name" id="userNameDisplay">My Account</span>
+            <span class="user-status" id="userRoleDisplay">Active User</span>
+          </div>
+        </div>
       </div>
     </aside>
 
@@ -542,6 +536,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=28"></script>
+  <script src="app.js?v=30"></script>
 </body>
 </html>

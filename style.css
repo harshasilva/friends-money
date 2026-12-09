@@ -518,6 +518,8 @@ a { text-decoration: none; }
   box-shadow: var(--shadow-sm); transition: all var(--transition);
 }
 .tx-item:hover { background: var(--bg3); border-color: var(--accent2); transform: translateX(2px); }
+.tx-item.is-clickable { cursor: pointer; }
+.tx-item.is-clickable:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .tx-icon {
   width: 42px; height: 42px; border-radius: 12px;
   display: flex; align-items: center; justify-content: center;
@@ -1077,7 +1079,7 @@ html, body { max-width: 100%; overflow-x: hidden; }
 
 /* ─── User Profile Card in Sidebar ─── */
 .user-profile-card {
-  margin: 12px 14px 16px;
+  margin: 0;
   padding: 10px 12px;
   background: var(--bg3);
   border: 1px solid var(--border);
@@ -1936,6 +1938,19 @@ body {
 .proof-thumb img { width:110px; height:84px; object-fit:cover; border-radius:10px; border:1px solid var(--border); }
 .pending-reject-form { display:grid; gap:8px; margin-top:12px; max-width:520px; }
 .pending-reject-form textarea { width:100%; padding:10px 12px; border:1px solid var(--border); border-radius:10px; background:var(--bg3); color:var(--text); font:inherit; resize:vertical; }
+.transaction-detail-summary { padding:16px; border-radius:12px; background:var(--accent-soft); display:grid; gap:6px; }
+.transaction-detail-summary > span { color:var(--text2); font-size:.86rem; font-weight:700; }
+.transaction-detail-summary > strong { color:var(--accent); font-size:1.35rem; }
+.transaction-detail-summary > p { margin:0; overflow-wrap:anywhere; }
+.transaction-detail-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin:16px 0; }
+.transaction-detail-grid > div { min-width:0; padding:11px 12px; background:var(--bg3); border:1px solid var(--border); border-radius:10px; }
+.transaction-detail-grid dt { color:var(--text2); font-size:.76rem; font-weight:700; margin-bottom:4px; }
+.transaction-detail-grid dd { margin:0; overflow-wrap:anywhere; }
+.transaction-detail-grid .transaction-detail-rejection { grid-column:1 / -1; }
+.transaction-detail-proof-title { font-size:.95rem; margin:18px 0 8px; }
+.transaction-detail-empty-proof { color:var(--text2); font-size:.88rem; }
+.transaction-detail-proofs .proof-thumb { width:140px; }
+.transaction-detail-proofs .proof-thumb img { width:140px; height:110px; }
 
 @media (max-width: 600px) {
   .content { padding: 12px 10px 92px; }
@@ -1950,6 +1965,8 @@ body {
   .modal-footer { gap: 8px; }
   .modal-footer button { min-width: 0; }
   .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .transaction-detail-grid { grid-template-columns:minmax(0,1fr); }
+  .transaction-detail-grid .transaction-detail-rejection { grid-column:auto; }
 }
 
 /* First login: keep the required credential form and sign-out available only. */

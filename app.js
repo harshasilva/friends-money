@@ -1219,7 +1219,7 @@ function renderDashboard() {
       <small style="color:var(--text2)">Click below to record when you borrow money from a friend</small>
     </div>`;
 
-  const recentRows = recentTx.map(tx => txRow(tx)).join('') ||
+  const recentRows = recentTx.map(tx => txRow(tx, false, true)).join('') ||
     '<div class="empty"><div class="empty-icon">📋</div><p>No transactions yet.</p></div>';
 
   const overdueBanner = overdueCount > 0 ? `
@@ -1627,7 +1627,7 @@ function renderTransactions() {
 // ──────────────── History Page ────────────────
 function renderHistory() {
   if (!state.transactions.length)
-    return `<div class="section-heading"><div><h2>📋 History</h2></div><button class="btn-danger btn-sm" onclick="deleteAllHistory()">Delete All</button></div><div class="empty"><div class="empty-icon">📋</div><p>No transaction history yet.</p></div>`;
+    return `<div class="section-heading"><div><h2>📋 History</h2></div></div><div class="empty"><div class="empty-icon">📋</div><p>No transaction history yet.</p></div>`;
 
   const groups = {};
   [...state.transactions].reverse().forEach(tx => {
@@ -1636,10 +1636,10 @@ function renderHistory() {
     groups[d].push(tx);
   });
 
-  return `<div class="section-heading"><div><h2>📋 History</h2><p>${state.transactions.length} transaction records</p></div><button class="btn-danger btn-sm" onclick="deleteAllHistory()">Delete All</button></div>` + Object.entries(groups).map(([date, txs]) =>
+  return `<div class="section-heading"><div><h2>📋 History</h2><p>${state.transactions.length} transaction records</p></div></div>` + Object.entries(groups).map(([date, txs]) =>
     `<div class="history-group">
       <div class="history-date">${date}</div>
-      <div class="tx-list">${txs.map(tx => txRow(tx, true)).join('')}</div>
+      <div class="tx-list">${txs.map(tx => txRow(tx, false, true)).join('')}</div>
     </div>`
   ).join('');
 }
@@ -1722,7 +1722,55 @@ function renderBackup() {
 }
 
 // ──────────────── TX Row ────────────────
-function txRow(tx, showDelete = false) {
+function openTransactionDetails(transactionId) {
+  const tx = state.transactions.find(item => item.id === transactionId);
+  if (!tx) return toast('Transaction details are unavailable.', 'error');
+
+  let modal = document.getElementById('transactionDetailModal');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'transactionDetailModal';
+    modal.className = 'modal modal-lg';
+    document.body.appendChild(modal);
+  }
+
+  const friend = friendById(tx.friendId);
+  const proofs = (Array.isArray(tx.proofImages) ? tx.proofImages : [])
+    .filter(src => typeof src === 'string' && src.startsWith('data:image/'));
+  const typeLabel = tx.type === 'payment' || tx.type === 'settle'
+    ? 'Settlement'
+    : tx.type === 'i_owe_friend' || tx.type === 'friend_gave_me'
+      ? 'You owe friend'
+      : tx.type === 'adjustment' ? 'Balance adjustment' : 'Friend owes you';
+  const statusLabel = tx.approvalStatus
+    ? tx.approvalStatus.charAt(0).toUpperCase() + tx.approvalStatus.slice(1)
+    : 'Recorded';
+  const category = CATEGORIES[tx.category]?.name || tx.category || 'General';
+  const method = tx.paymentMethod ? tx.paymentMethod.replace(/_/g, ' ') : 'Not specified';
+  const proofMarkup = proofs.length
+    ? `<div class="proof-preview transaction-detail-proofs">${proofs.map((src, i) => `<a class="proof-thumb" href="${src}" target="_blank" rel="noopener"><img src="${src}" alt="Transaction proof ${i + 1}"><span>Open proof ${i + 1}</span></a>`).join('')}</div>`
+    : '<p class="transaction-detail-empty-proof">No proof photos attached.</p>';
+
+  modal.innerHTML = `
+    <div class="modal-header"><h2>🧾 Transaction Details</h2><button class="modal-close" type="button" aria-label="Close" onclick="closeModal('transactionDetailModal')">✕</button></div>
+    <div class="modal-body">
+      <div class="transaction-detail-summary"><span>${esc(typeLabel)} · ${esc(friend?.name || 'Friend')}</span><strong>LKR ${fmt(tx.amount)}</strong><p>${esc(tx.desc || 'No description')}</p></div>
+      <dl class="transaction-detail-grid">
+        <div><dt>Date</dt><dd>${esc(tx.date ? new Date(tx.date).toLocaleDateString('en-LK') : new Date(tx.createdAt).toLocaleDateString('en-LK'))}</dd></div>
+        <div><dt>Category</dt><dd>${esc(category)}</dd></div>
+        <div><dt>Payment method</dt><dd>${esc(method)}</dd></div>
+        <div><dt>Status</dt><dd>${esc(statusLabel)}</dd></div>
+        ${tx.dueDate ? `<div><dt>Due date</dt><dd>${esc(new Date(tx.dueDate).toLocaleDateString('en-LK'))}</dd></div>` : ''}
+        ${tx.rejectionReason ? `<div class="transaction-detail-rejection"><dt>Rejection reason</dt><dd>${esc(tx.rejectionReason)}</dd></div>` : ''}
+      </dl>
+      <h3 class="transaction-detail-proof-title">Proof photos (${proofs.length})</h3>
+      ${proofMarkup}
+    </div>
+    <div class="modal-footer"><button class="btn-secondary" type="button" onclick="closeModal('transactionDetailModal')">Close</button></div>`;
+  openModal('transactionDetailModal');
+}
+
+function txRow(tx, showDelete = false, showDetails = false) {
   let icon = '🟢';
   let amtCls = 'income';
   let metaPrefix = '';
@@ -1757,7 +1805,10 @@ function txRow(tx, showDelete = false) {
     tx.dueDate ? `Due: ${new Date(tx.dueDate).toLocaleDateString('en-LK')}` : '',
   ].filter(Boolean).join(' · ');
 
-  return `<div class="tx-item" data-id="${tx.id}" data-type="${tx.type}" data-friend="${tx.friendId || ''}">
+  const detailAttrs = showDetails
+    ? ` is-clickable" role="button" tabindex="0" aria-label="View details for ${esc(tx.desc || 'transaction')}" onclick="openTransactionDetails('${tx.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openTransactionDetails('${tx.id}')}"`
+    : '"';
+  return `<div class="tx-item${detailAttrs} data-id="${tx.id}" data-type="${tx.type}" data-friend="${tx.friendId || ''}">
     <div class="tx-icon">${icon}</div>
     <div class="tx-info">
       <div class="tx-desc">

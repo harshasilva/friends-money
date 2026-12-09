@@ -1,4 +1,4 @@
-const CACHE_NAME = 'friendspay-v20-responsive-audit';
+const CACHE_NAME = 'friendspay-v21-quota-safe-cache';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

@@ -1,6 +1,7 @@
 friends_money.db
 *.db-journal
 node_modules/
+/.next/
 android/.gradle/
 android/**/build/
 android/local.properties

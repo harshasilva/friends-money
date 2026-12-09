@@ -4,7 +4,9 @@
   "description": "Shared money and expense tracker app with native SQLite database",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "dev": "concurrently -k \"node api-server.js\" \"next dev\"",
+    "build": "next build",
+    "start": "concurrently -k \"node api-server.js\" \"next start\""
   },
   "keywords": [
     "expense-tracker",
@@ -14,5 +16,11 @@
     "sqlite"
   ],
   "author": "",
-  "license": "ISC"
+  "license": "ISC",
+  "dependencies": {
+    "concurrently": "^10.1.0",
+    "next": "^16.5.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  }
 }
