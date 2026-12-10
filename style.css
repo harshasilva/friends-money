@@ -2001,3 +2001,118 @@ body {
 .app-layout.credentials-required .topbar-actions {
   margin-left: auto;
 }
+
+/* ─── FriendsPay visual refresh ─── */
+:root {
+  --sidebar-w: 264px;
+  --radius: 20px;
+  --radius-sm: 13px;
+  --shadow-sm: 0 2px 8px rgba(28, 39, 73, .055);
+  --shadow: 0 10px 28px rgba(28, 39, 73, .085);
+  --shadow-lg: 0 22px 54px rgba(28, 39, 73, .15);
+}
+
+body {
+  background:
+    radial-gradient(ellipse at 82% 0%, rgba(129, 140, 248, .13), transparent 34rem),
+    linear-gradient(180deg, #f7f8ff 0%, var(--bg) 390px);
+}
+
+[data-theme="dark"] body {
+  background:
+    radial-gradient(ellipse at 82% 0%, rgba(99, 102, 241, .13), transparent 34rem),
+    var(--bg);
+}
+
+.sidebar {
+  background: color-mix(in srgb, var(--bg2) 94%, var(--accent) 6%);
+  border-right-color: color-mix(in srgb, var(--border) 72%, var(--accent) 28%);
+}
+.sidebar-header { padding: 20px 18px; }
+.sidebar-header .logo { display: inline-flex; align-items: center; gap: 10px; }
+.sidebar-nav { padding: 18px 12px; gap: 5px; }
+.nav-item { min-height: 46px; border-radius: 13px; }
+.nav-item.active { box-shadow: inset 3px 0 0 var(--accent); }
+.user-profile-card { border-radius: 15px; transition: border-color var(--transition), box-shadow var(--transition); }
+.user-profile-card:hover { border-color: var(--accent2); box-shadow: var(--shadow-sm); }
+
+.topbar {
+  min-height: 76px;
+  border-bottom-color: color-mix(in srgb, var(--border) 82%, var(--accent) 18%);
+}
+.page-title { letter-spacing: -.035em; }
+.content { padding: 32px clamp(18px, 3vw, 42px); }
+
+.card, .stat-card, .side-column, .settled-section-card {
+  border: 1px solid color-mix(in srgb, var(--border) 80%, var(--accent) 20%);
+  box-shadow: var(--shadow-sm);
+}
+.card { padding: 22px; }
+.card-title, .side-column-header { letter-spacing: -.02em; }
+.stat-card {
+  position: relative;
+  overflow: hidden;
+  min-height: 178px;
+  border-radius: 22px;
+  padding: 24px;
+  background: linear-gradient(145deg, var(--bg2), color-mix(in srgb, var(--bg3) 82%, var(--accent) 18%));
+}
+.stat-card::after {
+  content: '';
+  position: absolute;
+  width: 132px;
+  height: 132px;
+  right: -44px;
+  bottom: -64px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: .045;
+  pointer-events: none;
+}
+.stat-card .stat-icon { width: 48px; height: 48px; border-radius: 15px; }
+.stat-card .stat-value { letter-spacing: -.045em; }
+.side-column { border-radius: 20px; }
+.friend-card, .side-friend-card, .pending-assignment { border-radius: 17px; }
+.friend-card { padding: 19px; }
+.pending-assignment { padding: 20px; }
+
+.btn-primary, .btn-secondary, .btn-danger, .btn-sm, .btn-auth-submit {
+  min-height: 42px;
+  transition: transform var(--transition), box-shadow var(--transition), filter var(--transition);
+}
+.btn-primary, .btn-auth-submit {
+  box-shadow: 0 6px 16px rgba(99, 102, 241, .2);
+}
+.btn-primary:focus-visible, .btn-secondary:focus-visible, .btn-danger:focus-visible,
+.nav-item:focus-visible, .btn-icon:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--accent) 48%, transparent);
+  outline-offset: 2px;
+}
+input, select, textarea { border-radius: 12px; }
+
+.modal {
+  border: 1px solid color-mix(in srgb, var(--border) 76%, var(--accent) 24%);
+  border-radius: 22px;
+  box-shadow: 0 28px 80px rgba(9, 13, 32, .24);
+}
+.modal-header { border-bottom-color: var(--border); }
+.modal-footer { border-top-color: var(--border); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
+
+@media (max-width: 768px) {
+  .topbar { min-height: 62px; }
+  .content { padding: 18px 13px 100px; }
+  .card { padding: 17px; }
+  .stat-card { min-height: 148px; padding: 18px; }
+  .friend-card { padding: 16px; }
+}
+
+@media (max-width: 420px) {
+  .topbar-actions { gap: 4px; }
+  .topbar-icon-action, .btn-icon { width: 34px; height: 34px; }
+  .content { padding-inline: 10px; }
+  .stat-card { min-height: 136px; }
+}

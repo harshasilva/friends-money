@@ -2,6 +2,12 @@
 
 FriendsPay uses the Next.js App Router to serve its web shell, with the existing client interface and a separate Node.js SQLite API process.
 
+## Documentation
+
+- [User guide](docs/USER_GUIDE.md): account setup, money assignments, pending reviews, settlements, history, notifications, and backups.
+- [Developer guide](docs/DEVELOPMENT.md): project structure, local setup, API/database notes, web and mobile commands, and common fixes.
+- [Flutter Android guide](mobile_flutter/README.md): install and build the native Android client.
+
 ## Run locally
 
 ```sh
