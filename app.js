@@ -217,6 +217,17 @@ function getFriendBalance(friendId) {
   return balance;
 }
 
+function hasPendingSettlement(friendId) {
+  const friendUserId = friendById(friendId)?.registeredUserId;
+  const currentUserId = auth.currentUser?.id;
+  return (state.transactions || []).some(tx =>
+    (tx.type === 'payment' || tx.type === 'settle') &&
+    tx.approvalStatus === 'pending' &&
+    (tx.friendId === friendId || (friendUserId && (tx.approvalUserId === friendUserId || tx.creatorUserId === friendUserId))) &&
+    (tx.creatorUserId === currentUserId || tx.approvalUserId === currentUserId)
+  );
+}
+
 function getTotalFriendsOweMe() {
   return state.friends.reduce((sum, f) => {
     const b = getFriendBalance(f.id);
@@ -1149,7 +1160,7 @@ async function loadRegisteredUsersList(query = '') {
           </div>
           ${existingFriend && Math.abs(b) > 0.01 ? `
             <div class="friend-card-actions">
-              ${getFriendBalance(existingFriend.id) < -0.01 ? `<button class="btn-primary btn-sm" style="width:100%" onclick="openSettle('${existingFriend.id}')">🤝 Settle</button>` : ''}
+              ${Math.abs(getFriendBalance(existingFriend.id)) > 0.01 && !hasPendingSettlement(existingFriend.id) ? `<button class="btn-primary btn-sm" style="width:100%" onclick="openSettle('${existingFriend.id}')">🤝 Settle</button>` : ''}
             </div>
           ` : ''}
         </div>
@@ -1226,7 +1237,7 @@ function renderDashboard() {
         </div>
         <div class="side-friend-actions">
           ${isOweMe ? `<button class="btn-sm btn-receive" onclick="openAddTransaction('${f.id}', 'friend_owes_me')">🟢 Add Owed</button>` : ''}
-          ${!isOweMe ? `<button class="btn-primary btn-sm" onclick="openSettle('${f.id}')">🤝 Settle</button>` : ''}
+          ${!hasPendingSettlement(f.id) ? `<button class="btn-primary btn-sm" onclick="openSettle('${f.id}')">🤝 Settle</button>` : ''}
           <button class="btn-outline btn-sm" onclick="openLedger('${f.id}')">📋 Ledger</button>
           <button class="btn-outline btn-sm" onclick="openNotifyFriendModal('${f.id}')">💬 SMS</button>
         </div>
@@ -1317,7 +1328,7 @@ function renderFriends() {
       </div>
 
       <div class="friend-card-actions">
-        ${getFriendBalance(f.id) < -0.01 ? `<button class="btn-primary btn-sm" onclick="openSettle('${f.id}')">🤝 Settle</button>` : ''}
+        ${Math.abs(getFriendBalance(f.id)) > 0.01 && !hasPendingSettlement(f.id) ? `<button class="btn-primary btn-sm" onclick="openSettle('${f.id}')">🤝 Settle</button>` : ''}
         <button class="btn-outline" onclick="openLedger('${f.id}')">📋 Ledger</button>
         <button class="btn-outline" onclick="openNotifyFriendModal('${f.id}')">💬 SMS</button>
         <button class="btn-outline" onclick="openEditFriend('${f.id}')">✏️ Edit</button>
@@ -1691,8 +1702,18 @@ function renderSettle() {
     .map(f => ({ f, b: getFriendBalance(f.id) }))
     .filter(x => Math.abs(x.b) > 0.01);
 
+  const settledHistory = state.friends.filter(f =>
+    Math.abs(getFriendBalance(f.id)) <= 0.01 &&
+    state.transactions.some(tx => tx.friendId === f.id && (tx.type === 'payment' || tx.type === 'settle'))
+  );
+  const settledHistoryPanel = settledHistory.length ? `<div class="card settlement-history-card"><div class="card-title">✅ Recently Settled</div><div class="settle-cards">${settledHistory.map(f => {
+    const latest = [...state.transactions].reverse().find(tx => tx.friendId === f.id && (tx.type === 'payment' || tx.type === 'settle'));
+    const status = latest?.approvalStatus || 'accepted';
+    return `<div class="settle-card"><div class="settle-info"><div class="settle-title">${esc(f.name)}</div><div class="settle-sub">Latest settlement: ${esc(status)}</div></div><div class="settle-amount" style="color:var(--green)">LKR ${fmt(latest?.amount || 0)}</div><button class="btn-outline btn-sm" onclick="showSettlementStatus('${f.id}')">📋 View Status</button></div>`;
+  }).join('')}</div></div>` : '';
+
   if (!activeDebts.length)
-    return `<div class="empty"><div class="empty-icon">🎉</div><p>All settled up! No outstanding balances with any friend.</p></div>`;
+    return `<div class="empty"><div class="empty-icon">🎉</div><p>All settled up! No outstanding balances with any friend.</p></div>${settledHistoryPanel}`;
 
   const cards = activeDebts.map(({ f, b }) => {
     const isFriendOwes = b > 0;
@@ -1701,9 +1722,10 @@ function renderSettle() {
       : `You owe <b>${esc(f.name)}</b> LKR ${fmt(Math.abs(b))}`;
     const latestSettlement = [...state.transactions].reverse().find(tx => tx.friendId === f.id && (tx.type === 'payment' || tx.type === 'settle'));
     const statusText = latestSettlement?.approvalStatus || 'No settlement request';
+    const settlementPending = hasPendingSettlement(f.id);
     const sub = isFriendOwes
-      ? `Waiting for ${esc(f.name)} to pay · Latest status: ${esc(statusText)}`
-      : `Submit a payment with proof for ${esc(f.name)} · Latest status: ${esc(statusText)}`;
+      ? `Request repayment from ${esc(f.name)} · Latest status: ${esc(statusText)}`
+      : `${settlementPending ? 'Settlement awaiting approval' : `Submit payment for ${esc(f.name)}`} · Latest status: ${esc(statusText)}`;
 
     return `<div class="settle-card">
       <div class="avatar" style="background:${f.color}">${initials(f.name)}</div>
@@ -1715,7 +1737,7 @@ function renderSettle() {
         LKR ${fmt(Math.abs(b))}
       </div>
       <button class="btn-outline btn-sm" onclick="showSettlementStatus('${f.id}')">📋 View Status</button>
-      ${!isFriendOwes ? `<button class="btn-primary btn-sm" onclick="openSettle('${f.id}')">Settle Up</button>` : ''}
+      ${!settlementPending ? `<button class="btn-primary btn-sm" onclick="openSettle('${f.id}')">Settle Up</button>` : ''}
     </div>`;
   }).join('');
 
@@ -1723,7 +1745,7 @@ function renderSettle() {
   <div class="card">
     <div class="card-title">🤝 Outstanding Balances to Settle</div>
     <div class="settle-cards">${cards}</div>
-  </div>`;
+  </div>${settledHistoryPanel}`;
 }
 
 // ──────────────── Backup & Export Page ────────────────
@@ -2447,11 +2469,11 @@ function openSettle(id) {
   settleFriendId = id;
   const f = friendById(id);
   if (!f) return;
-  const b = getFriendBalance(id);
-  if (b > 0.01) {
-    toast('Only the person who owes can submit a settlement request.', 'error');
+  if (hasPendingSettlement(id)) {
+    toast('A settlement for this friend is already waiting for approval.', 'error');
     return;
   }
+  const b = getFriendBalance(id);
   if (Math.abs(b) <= 0.01) {
     toast(`${f.name} is already fully settled!`, 'success');
     return;
@@ -2472,7 +2494,7 @@ function openSettle(id) {
   document.getElementById('settleInfoCard').innerHTML = `
     <div class="title">${title}</div>
     <div style="font-size:.85rem;color:var(--text2);margin-top:2px">
-      ${isFriendOwes ? 'Friend is paying you back' : 'You are paying friend back'}
+      ${isFriendOwes ? `Requesting ${esc(f.name)} to confirm repayment` : 'You are submitting a payment for confirmation'}
     </div>`;
 
   updateSettleRemainingHint();
@@ -2483,8 +2505,8 @@ async function doSettle() {
   const f = friendById(settleFriendId);
   if (!f) return;
   const b = getFriendBalance(settleFriendId);
-  if (b >= -0.01) {
-    toast('Only the person who owes can submit a settlement request.', 'error');
+  if (Math.abs(b) <= 0.01) {
+    toast('This balance is already settled.', 'error');
     closeModal('settleModal');
     return;
   }
@@ -2518,14 +2540,14 @@ async function doSettle() {
     }
   }
 
-  const settleDirection = 'i_paid';
+  const settleDirection = b > 0 ? 'friend_paid' : 'i_paid';
 
   const settlementTx = {
     id: uid(),
     creatorUserId: auth.currentUser?.id || null,
     approvalUserId: f.registeredUserId || null,
     type: 'payment',
-    desc: `${settleMode === 'partial' ? 'Partial payment' : 'Full settlement'} with ${f.name} via ${method}`,
+    desc: `${settleMode === 'partial' ? 'Partial settlement' : 'Full settlement'} ${settleDirection === 'friend_paid' ? `requested from ${f.name}` : `to ${f.name}`} via ${method}`,
     amount: settleAmt,
     settleDirection,
     friendId: f.id,

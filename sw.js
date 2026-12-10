@@ -1,4 +1,4 @@
-const CACHE_NAME = 'friendspay-v23-optional-settlement-proof-cache';
+const CACHE_NAME = 'friendspay-v26-two-way-settlement';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

@@ -729,14 +729,13 @@ const server = http.createServer(async (req, res) => {
         const { friends = [], transactions = [], notifications = [], theme = 'light' } = payload;
         const currentUser = getSessionUser(req);
 
-        // A new settlement can only be submitted by the owing account.
-        // Proof is optional for the payer; any attached images are reviewable
-        // by the recipient, who can accept or reject without uploading proof.
+        // Either party can submit a settlement request against the balance
+        // direction they are settling. Proof is optional; the other user reviews it.
         if (currentUser) {
           for (const tx of transactions) {
             if ((tx.type !== 'payment' && tx.type !== 'settle') || db.prepare('SELECT id FROM transactions WHERE id = ?').get(tx.id)) continue;
-            if (tx.settleDirection !== 'i_paid') {
-              return sendJson(res, 403, { error: 'Only the owing user can submit a settlement.' });
+            if (tx.settleDirection !== 'i_paid' && tx.settleDirection !== 'friend_paid') {
+              return sendJson(res, 400, { error: 'Choose which side of the balance this settlement is for.' });
             }
             const proofs = Array.isArray(tx.proofImages) ? tx.proofImages.filter(image => typeof image === 'string' && image.startsWith('data:image/')) : [];
             if (proofs.length > 3) {
@@ -748,6 +747,15 @@ const server = http.createServer(async (req, res) => {
             }
             if (tx.approvalStatus !== 'pending' || tx.approvalUserId !== friend.registeredUserId) {
               return sendJson(res, 400, { error: 'Settlement must be sent to the other user for approval.' });
+            }
+            const pendingSettlement = db.prepare(`
+              SELECT id FROM transactions
+              WHERE ((creatorUserId = ? AND approvalUserId = ?) OR (creatorUserId = ? AND approvalUserId = ?))
+                AND type IN ('payment', 'settle') AND approvalStatus = 'pending'
+              LIMIT 1
+            `).get(currentUser.id, friend.registeredUserId, friend.registeredUserId, currentUser.id);
+            if (pendingSettlement) {
+              return sendJson(res, 409, { error: 'A settlement for this friend is already waiting for approval.' });
             }
             const debtEntries = db.prepare(`
               SELECT type, amount, creditorUserId, debtorUserId
@@ -765,9 +773,12 @@ const server = http.createServer(async (req, res) => {
                 else if (entry.debtorUserId === currentUser.id) signedBalance -= Number(entry.amount) || 0;
               }
             }
-            const amountOwedByCurrentUser = Math.max(0, -signedBalance);
-            if (amountOwedByCurrentUser <= 0.01 || Number(tx.amount) > amountOwedByCurrentUser + 0.01) {
-              return sendJson(res, 400, { error: 'You can only settle an existing balance that you owe.' });
+            const balanceAvailableToSettle = tx.settleDirection === 'i_paid'
+              ? Math.max(0, -signedBalance)
+              : Math.max(0, signedBalance);
+            const settlementAmount = Number(tx.amount);
+            if (!Number.isFinite(settlementAmount) || settlementAmount < 0.01 || balanceAvailableToSettle <= 0.01 || settlementAmount > balanceAvailableToSettle + 0.01) {
+              return sendJson(res, 400, { error: 'Settlement amount must fit the existing balance in that direction.' });
             }
           }
         }
