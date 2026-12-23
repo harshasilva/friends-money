@@ -285,12 +285,6 @@ const server = http.createServer(async (req, res) => {
   if (urlPath === '/api/auth/register' && req.method === 'POST') {
     try {
       const { username, password, displayName, inviteCode, phone } = await parseRequestBody(req);
-      // Public registration is available only to bootstrap the first account.
-      // Additional accounts must be created by an authenticated user.
-      const existingUserCount = db.prepare('SELECT COUNT(*) as count FROM users').get().count;
-      if (existingUserCount > 0) {
-        return sendJson(res, 403, { error: 'Public account setup is closed. Ask an existing user to create your account.' });
-      }
       const cleanUsername = (username || '').trim().toLowerCase();
       const cleanName = (displayName || '').trim() || cleanUsername;
       const cleanPhone = (phone || '').trim();

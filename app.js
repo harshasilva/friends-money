@@ -2947,20 +2947,6 @@ function bindGlobal() {
 // ──────────────── Init ────────────────
 async function init() {
   bindGlobal();
-  // Show first-run account setup only when the server has no accounts.
-  try {
-    const statusResponse = await fetch('/api/status');
-    if (statusResponse.ok) {
-      const serverStatus = await statusResponse.json();
-      const registerTab = document.getElementById('authTabRegister');
-      if (!serverStatus.hasUsers && registerTab) {
-        registerTab.style.display = '';
-        setAuthMode('register');
-      }
-    }
-  } catch (error) {
-    // Keep the standard sign-in view if the API is temporarily unavailable.
-  }
   const authenticated = await checkAuthStatus();
   if (authenticated) {
     await load();
